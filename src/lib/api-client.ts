@@ -262,9 +262,9 @@ export const staffApi = {
       () => put<InternalContact>(`/api/internal-contacts/${id}`, data),
       ['staff', 'professionals', 'clients', 'schedule', 'stats'],
     ),
-  delete: (id: string) =>
+  delete: (id: string, removeAccess = false) =>
     withInvalidation(
-      () => del(`/api/internal-contacts/${id}`),
+      () => del(`/api/internal-contacts/${id}${removeAccess ? '?removeAccess=true' : ''}`),
       ['staff', 'professionals', 'clients', 'schedule', 'stats'],
     ),
 };
