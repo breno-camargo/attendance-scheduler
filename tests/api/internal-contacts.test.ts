@@ -686,9 +686,10 @@ describe('DELETE /api/internal-contacts/[id]', () => {
     expect(prismaMock.internalContact.delete).toHaveBeenCalledWith({
       where: { id: validId, users: { none: {} } },
     });
+    expect(prismaMock.user.deleteMany).not.toHaveBeenCalled();
   });
 
-  it('does not delete a contact with a linked account', async () => {
+  it('requires explicit confirmation before deleting a contact with a linked account', async () => {
     prismaMock.internalContact.delete.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('Record not found', {
         code: 'P2025',
@@ -700,6 +701,42 @@ describe('DELETE /api/internal-contacts/[id]', () => {
     });
     const response = await DELETE(req, { params: Promise.resolve({ id: validId }) });
     expect(response.status).toBe(409);
+    expect(prismaMock.user.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('removes linked access in the same transaction when an administrator confirms', async () => {
+    mockGetServerSession.mockResolvedValueOnce({ user: { id: 'admin-id', name: 'Admin' } });
+    prismaMock.internalContact.delete.mockResolvedValue(mockContact);
+    prismaMock.user.deleteMany.mockResolvedValue({ count: 1 });
+    const request = new Request(
+      `http://localhost/api/internal-contacts/${validId}?removeAccess=true`,
+      { method: 'DELETE' },
+    );
+    const response = await DELETE(request, { params: Promise.resolve({ id: validId }) });
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
+      where: { internalContactId: validId, id: { not: 'admin-id' } },
+    });
+    expect(prismaMock.internalContact.delete).toHaveBeenCalledWith({
+      where: { id: validId, users: { none: {} } },
+    });
+    expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it('does not allow a supervisor to delete their own contact or access', async () => {
+    mockGetServerSession.mockResolvedValueOnce({
+      user: { id: 'supervisor-id', role: 'Supervisor', internalContactId: validId },
+    });
+    const request = new Request(
+      `http://localhost/api/internal-contacts/${validId}?removeAccess=true`,
+      { method: 'DELETE' },
+    );
+
+    const response = await DELETE(request, { params: Promise.resolve({ id: validId }) });
+
+    expect(response.status).toBe(403);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it('returns 400 when id does not match CUID pattern', async () => {

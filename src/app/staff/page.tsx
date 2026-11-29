@@ -66,7 +66,7 @@ function StaffItem({
   s: StaffMember;
   index: number;
   onEdit: (s: StaffMember) => void;
-  onDelete: (id: string, name: string) => void;
+  onDelete?: (s: StaffMember) => void;
   canEdit: boolean;
   onCreateAccess?: (s: StaffMember) => void;
 }) {
@@ -205,14 +205,11 @@ function StaffItem({
             <button onClick={() => onEdit(s)} className="btn-icon btn-icon-orange">
               <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
             </button>
-            <button
-              onClick={() => onDelete(s.id, s.name)}
-              className="btn-icon btn-icon-red"
-              disabled={hasAccess}
-              title={hasAccess ? 'Integrante com acesso vinculado' : undefined}
-            >
-              <span style={{ fontSize: '1.1rem' }}>🗑️</span>Excluir
-            </button>
+            {onDelete && (
+              <button type="button" onClick={() => onDelete(s)} className="btn-icon btn-icon-red">
+                <span style={{ fontSize: '1.1rem' }}>🗑️</span>Excluir
+              </button>
+            )}
           </div>
         )}
       </GlassCard>
@@ -331,14 +328,18 @@ export default function StaffPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (id: string, sName: string) => {
+  const handleDelete = async (member: StaffMember) => {
+    const hasAccess = (member._count?.users ?? 0) > 0;
     const ok = await confirm({
       title: 'Excluir integrante',
-      message: `Tem certeza que deseja excluir '${sName}'?`,
+      message: hasAccess
+        ? `Excluir ${member.name} e remover o acesso vinculado? Técnicos vinculados ficarão sem responsável direto.`
+        : `Tem certeza que deseja excluir '${member.name}'?`,
     });
     if (!ok) return;
-    const res = await staffApi.delete(id);
+    const res = await staffApi.delete(member.id, hasAccess);
     if (res.ok) {
+      setStaff((current) => current.filter(({ id }) => id !== member.id));
       carregarDados();
       showToast('Contato excluído com sucesso');
     } else {
@@ -515,7 +516,7 @@ export default function StaffPage() {
                   s={s}
                   index={i}
                   onEdit={handleEdit}
-                  onDelete={handleDelete}
+                  onDelete={isAdmin && s.id !== myContactId ? handleDelete : undefined}
                   canEdit={isAdmin || s.id === myContactId}
                   onCreateAccess={
                     isAdmin && canCreateTeamAccess(s.role) ? openAccessForm : undefined
@@ -539,7 +540,7 @@ export default function StaffPage() {
                   s={s}
                   index={i + maintGroup.length}
                   onEdit={handleEdit}
-                  onDelete={handleDelete}
+                  onDelete={isAdmin && s.id !== myContactId ? handleDelete : undefined}
                   canEdit={isAdmin || s.id === myContactId}
                 />
               ))}

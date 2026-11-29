@@ -161,7 +161,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   }
 }
 
-export async function DELETE(_request: Request, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const result = await requireAuthWithScope();
   if ('error' in result) return result.error;
@@ -173,16 +173,32 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
     if (!params.id || !/^c[a-z0-9]{24}$/.test(params.id)) {
       return ApiUtils.error('ID inválido', null, 400);
     }
-    // Sem o vínculo, um usuário existente teria o escopo administrativo legado.
+    const removeAccess = new URL(request.url).searchParams.get('removeAccess') === 'true';
+    const actorId = result.session.user?.id;
+    if (removeAccess && !actorId) {
+      return ApiUtils.error('Entre novamente para excluir um acesso vinculado', null, 401);
+    }
     await prisma.$transaction(
-      (tx) => tx.internalContact.delete({ where: { id: params.id, users: { none: {} } } }),
+      async (tx) => {
+        if (removeAccess) {
+          await tx.user.deleteMany({
+            where: { internalContactId: params.id, id: { not: actorId } },
+          });
+        }
+        // Impede que uma conta mantenha acesso após perder o vínculo com a equipe.
+        await tx.internalContact.delete({ where: { id: params.id, users: { none: {} } } });
+      },
       { isolationLevel: 'Serializable' },
     );
     return ApiUtils.success({ success: true });
   } catch (error: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2025') {
-        return ApiUtils.error('Integrante não encontrado ou com acesso vinculado', null, 409);
+        return ApiUtils.error(
+          'Não foi possível excluir. Confira o vínculo do integrante e atualize a lista.',
+          null,
+          409,
+        );
       }
       if (error.code === 'P2034') {
         return ApiUtils.error('O cadastro mudou. Atualize a lista e tente novamente.', null, 409);

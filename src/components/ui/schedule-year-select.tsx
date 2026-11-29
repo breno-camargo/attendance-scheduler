@@ -11,7 +11,13 @@ export default function ScheduleYearSelect({ year, onChange }: ScheduleYearSelec
       Ano da agenda
       <select
         className="form-input"
-        style={{ width: 'auto' }}
+        style={{
+          width: '5.5rem',
+          paddingInline: '0.75rem',
+          textAlign: 'center',
+          textAlignLast: 'center',
+          backgroundPosition: 'right 0.5rem center',
+        }}
         value={year}
         onChange={(event) => onChange(Number(event.target.value))}
       >
