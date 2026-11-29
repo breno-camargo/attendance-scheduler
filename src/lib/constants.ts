@@ -17,3 +17,8 @@ const LEGACY_ROLES: Record<string, string> = {
 
 /** Migra um nome de cargo legado para o nome canônico atual */
 export const migrateRole = (role: string): string => LEGACY_ROLES[role] ?? role;
+
+export function canCreateTeamAccess(role: string | null): boolean {
+  const canonicalRole = migrateRole(role ?? '');
+  return canonicalRole === 'Supervisor' || canonicalRole === TECHNICAL_LEADER_ROLE;
+}

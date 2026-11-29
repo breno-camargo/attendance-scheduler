@@ -57,7 +57,7 @@ describe('NextAuth password session revocation', () => {
     expect(token?.sessionInvalidated).toBe(false);
   });
 
-  it('renova início da sessão quando frontend atualiza após troca de senha', async () => {
+  it('mantém a sessão antiga invalidada mesmo após uma atualização da sessão', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(3_000));
     prismaMock.user.findUnique.mockResolvedValue({
@@ -71,8 +71,8 @@ describe('NextAuth password session revocation', () => {
       trigger: 'update',
     } as any);
 
-    expect(token?.sessionStartedAt).toBe(3_000);
-    expect(token?.sessionInvalidated).toBe(false);
+    expect(token?.sessionStartedAt).toBe(1_000);
+    expect(token?.sessionInvalidated).toBe(true);
   });
 
   it('não derruba sessões se o banco ainda não tiver a coluna nova', async () => {

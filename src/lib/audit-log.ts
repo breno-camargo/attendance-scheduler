@@ -7,9 +7,10 @@ export type AuditAction =
   | 'PROFESSIONAL_DELETED'
   | 'APPOINTMENT_DELETED'
   | 'APPOINTMENT_UPDATED'
+  | 'TEAM_ACCESS_CREATED'
   | 'SCHEDULE_CLEARED';
 
-export type AuditEntityType = 'CLIENT' | 'PROFESSIONAL' | 'APPOINTMENT' | 'SCHEDULE';
+export type AuditEntityType = 'CLIENT' | 'PROFESSIONAL' | 'APPOINTMENT' | 'SCHEDULE' | 'USER';
 
 interface WriteAuditLogInput {
   session: Session;

@@ -165,34 +165,29 @@ describe('professionalSchema', () => {
 // internalContactSchema
 // ─────────────────────────────────────────────
 describe('internalContactSchema', () => {
-  const validMinimal = { name: 'A' };
+  const validMinimal = { name: 'A', phone: '(11) 91234-5678', email: 'a@test.com' };
 
-  it('accepts a valid minimal object with just a name (1 char)', () => {
+  it('accepts a one-character name with the required contact details', () => {
     const result = internalContactSchema.safeParse(validMinimal);
     expect(result.success).toBe(true);
   });
 
   it('rejects an empty name', () => {
-    const result = internalContactSchema.safeParse({ name: '' });
+    const result = internalContactSchema.safeParse({ ...validMinimal, name: '' });
     expect(result.success).toBe(false);
   });
 
-  it('accepts optional role, phone, email as undefined', () => {
+  it('rejects a contact without phone and email', () => {
     const result = internalContactSchema.safeParse({ name: 'Bob' });
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts the optional role as an empty string', () => {
+    const result = internalContactSchema.safeParse({ ...validMinimal, role: '' });
     expect(result.success).toBe(true);
   });
 
-  it('accepts optional fields as empty strings', () => {
-    const result = internalContactSchema.safeParse({
-      name: 'Bob',
-      role: '',
-      phone: '',
-      email: '',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts optional fields with valid values', () => {
+  it('accepts a supervisor with valid contact details', () => {
     const result = internalContactSchema.safeParse({
       name: 'Bob',
       role: 'Supervisor',
@@ -203,7 +198,7 @@ describe('internalContactSchema', () => {
   });
 
   it('rejects if name is missing entirely', () => {
-    const result = internalContactSchema.safeParse({});
+    const result = internalContactSchema.safeParse({ ...validMinimal, name: undefined });
     expect(result.success).toBe(false);
   });
 });

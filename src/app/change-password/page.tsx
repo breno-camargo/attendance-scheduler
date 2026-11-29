@@ -1,14 +1,13 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import { useState } from 'react';
 
 import { Logo } from '@/components/ui/logo';
 
 export default function ChangePasswordPage() {
-  const router = useRouter();
-  const { data: session, update } = useSession();
+  const { data: session, status } = useSession();
+  const firstAccess = session?.user?.mustChangePassword === true;
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -17,6 +16,7 @@ export default function ChangePasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (status !== 'authenticated' || loading) return;
     setError('');
 
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
@@ -33,7 +33,10 @@ export default function ChangePasswordPage() {
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword: password }),
+        body: JSON.stringify({
+          newPassword: password,
+          ...(!firstAccess && { currentPassword }),
+        }),
       });
 
       const data = await res.json();
@@ -42,10 +45,16 @@ export default function ChangePasswordPage() {
         return;
       }
 
-      // Atualiza a sessão pra remover mustChangePassword
-      await update();
-      router.push('/');
-      router.refresh();
+      const email = session?.user?.email;
+      const login = email
+        ? await signIn('credentials', { username: email, password, redirect: false })
+        : null;
+      if (!login?.ok || login.error) {
+        await signOut({ callbackUrl: '/login' });
+        return;
+      }
+      // O roteador pode ter guardado o redirecionamento da sessão temporária.
+      window.location.replace('/');
     } catch {
       setError('Falha de conexão. Tente novamente.');
     } finally {
@@ -95,9 +104,9 @@ export default function ChangePasswordPage() {
         />
 
         <h2 style={{ textAlign: 'center', margin: '0 0 0.5rem', fontSize: '1.2rem' }}>
-          {session?.user?.mustChangePassword ? 'Defina sua nova senha' : 'Alterar Senha'}
+          {firstAccess ? 'Defina sua nova senha' : 'Alterar Senha'}
         </h2>
-        {session?.user?.mustChangePassword && (
+        {firstAccess && (
           <p
             style={{
               textAlign: 'center',
@@ -114,21 +123,23 @@ export default function ChangePasswordPage() {
           onSubmit={handleSubmit}
           style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}
         >
-          <div className="form-field">
-            <label className="form-label" htmlFor="current-password">
-              Senha Atual
-            </label>
-            <input
-              id="current-password"
-              className="form-input"
-              type="password"
-              placeholder="Digite sua senha atual"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              autoFocus
-            />
-          </div>
+          {status === 'authenticated' && !firstAccess && (
+            <div className="form-field">
+              <label className="form-label" htmlFor="current-password">
+                Senha Atual
+              </label>
+              <input
+                id="current-password"
+                className="form-input"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Digite sua senha atual"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
           <div className="form-field">
             <label className="form-label" htmlFor="new-password">
               Nova Senha
@@ -137,6 +148,7 @@ export default function ChangePasswordPage() {
               id="new-password"
               className="form-input"
               type="password"
+              autoComplete="new-password"
               placeholder="Mínimo 8 caracteres"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -145,12 +157,13 @@ export default function ChangePasswordPage() {
           </div>
           <div className="form-field">
             <label className="form-label" htmlFor="confirm-password">
-              Confirmar Senha
+              Confirmar Nova Senha
             </label>
             <input
               id="confirm-password"
               className="form-input"
               type="password"
+              autoComplete="new-password"
               placeholder="Repita a senha"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
@@ -168,7 +181,7 @@ export default function ChangePasswordPage() {
             type="submit"
             className="btn-primary"
             style={{ marginTop: '0.5rem', padding: '0.9rem' }}
-            disabled={loading}
+            disabled={loading || status !== 'authenticated'}
           >
             {loading ? 'Salvando...' : 'Salvar Senha'}
           </button>

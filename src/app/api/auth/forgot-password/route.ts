@@ -2,6 +2,7 @@ import crypto from 'crypto';
 
 import { ApiUtils } from '@/lib/api-utils';
 import { audit } from '@/lib/audit';
+import { EMAIL_DOMAIN } from '@/lib/constants';
 import { sendResetPasswordEmail } from '@/lib/mail';
 import prisma from '@/lib/prisma';
 import { checkForgotPasswordRateLimit } from '@/lib/rate-limit';
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     const user = await prisma.user.findUnique({ where: { username } });
 
     // Retorna mesma resposta se user não existe — impede enumeração de contas
-    if (!user) {
+    if (!user?.active) {
       return GENERIC_RESPONSE;
     }
 
@@ -40,17 +41,18 @@ export async function POST(request: Request) {
     const token = crypto.randomBytes(32).toString('hex');
     const expiry = new Date(Date.now() + 60 * 60 * 1000);
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const updated = await prisma.user.updateMany({
+      where: { id: user.id, username, active: true },
       data: { resetToken: token, resetTokenExpiry: expiry },
     });
+    if (updated.count === 0) return GENERIC_RESPONSE;
 
     // Monta URL de reset
     const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
     const resetUrl = `${baseUrl}/reset-password?token=${token}`;
 
     // Envia email
-    const emailDomain = process.env.EMAIL_DOMAIN || 'compasss.com.br';
+    const emailDomain = process.env.EMAIL_DOMAIN || EMAIL_DOMAIN;
     const userEmail = `${username}@${emailDomain}`;
     await sendResetPasswordEmail(userEmail, resetUrl);
     audit({ event: 'PASSWORD_RESET_REQUESTED', userId: user.id, ip });

@@ -28,11 +28,10 @@ test.describe('Staff page', () => {
     // Role select (use non-unique role to avoid conflicts)
     await page.selectOption('select', 'Comercial Serviços');
 
-    // Email (optional) — fill prefix only
-    await page.fill('input[placeholder="usuário"]', `staff${unique}`);
-
-    // Phone (optional)
-    await page.fill('input[placeholder="(11) 99999-9999"]', '11966660000');
+    await expect(page.getByLabel('E-mail', { exact: true })).toHaveAttribute('required', '');
+    await expect(page.getByLabel('Celular')).toHaveAttribute('required', '');
+    await page.getByLabel('E-mail', { exact: true }).fill(`staff${unique}`);
+    await page.getByLabel('Celular').fill('11966660000');
 
     await page.click('button:has-text("Cadastrar")');
 
@@ -47,20 +46,14 @@ test.describe('Staff page', () => {
     await page.click('button:has-text("+ Novo Integrante")');
     await page.fill('input[placeholder="Nome do integrante"]', `Delstaff ${unique}`);
     await page.selectOption('select', 'Outros');
+    await page.getByLabel('E-mail', { exact: true }).fill(unique);
+    await page.getByLabel('Celular').fill('11966660000');
     await page.click('button:has-text("Cadastrar")');
     await expect(page.locator('text=Contato salvo com sucesso')).toBeVisible({ timeout: 8000 });
 
-    // Verify created (capitalized)
-    await expect(page.locator('text=Delstaff').first()).toBeVisible({ timeout: 5000 });
-
-    // Accept the browser confirm dialog
-    page.once('dialog', (dialog) => dialog.accept());
-
-    // Click last delete button
-    const deleteButtons = page.locator('button.btn-danger:has-text("Excluir")');
-    await deleteButtons.last().click();
-
-    // Wait for deletion
-    await page.waitForTimeout(2000);
+    const card = page.getByRole('listitem').filter({ hasText: unique });
+    await card.getByRole('button', { name: 'Excluir' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Excluir' }).click();
+    await expect(card).toHaveCount(0);
   });
 });

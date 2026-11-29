@@ -246,6 +246,15 @@ export const staffApi = {
   list: () => cachedGet<InternalContact[]>('/api/internal-contacts', { tags: ['staff'] }),
   getById: (id: string) =>
     cachedGet<InternalContact>(`/api/internal-contacts/${id}`, { tags: ['staff'] }),
+  createAccess: (id: string) =>
+    withInvalidation(
+      () =>
+        post<{ email: string; temporaryPassword: string }>(
+          `/api/internal-contacts/${id}/access`,
+          {},
+        ),
+      ['staff'],
+    ),
   create: (data: Record<string, unknown>) =>
     withInvalidation(() => post<InternalContact>('/api/internal-contacts', data), ['staff']),
   update: (id: string, data: Record<string, unknown>) =>
