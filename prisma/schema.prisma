@@ -49,6 +49,7 @@ model Contract {
   professional   Professional? @relation(fields: [professionalId], references: [id])
   systemTypes    String?       /// Sistemas mantidos: "SDAI,CFTV,SAP" (separados por vírgula)
   visitsPerMonth Int           @default(2)
+  monthlyExtraVisitInJanuary Boolean? /// Null para meses iguais. True começa com a visita extra em janeiro; false, em fevereiro.
   frequency      String?       @default("MONTHLY") /// MONTHLY | BIMONTHLY | QUARTERLY | SEMIANNUAL | ANNUAL
   targetMonths   String?       /// Índices dos meses ativos: "0,2,4,6,8,10"
   preferredDays  String?       /// Dias da semana preferidos: "1,3,5" (1=Seg, 5=Sex)

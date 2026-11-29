@@ -255,6 +255,27 @@ describe('POST /api/clients', () => {
     expect(createCall.data.contracts.create.visitsPerMonth).toBe(3);
   });
 
+  it.each([true, false])(
+    'stores the integer visit count and the January choice (%s)',
+    async (monthlyExtraVisitInJanuary) => {
+      prismaMock.client.create.mockResolvedValue(mockClient);
+      const response = await POST(
+        new Request('http://localhost/api/clients', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...validClientBody,
+            visitsPerMonth: '8,5',
+            monthlyExtraVisitInJanuary,
+          }),
+        }),
+      );
+      expect(response.status).toBe(201);
+      expect(prismaMock.client.create.mock.calls[0]?.[0].data.contracts).toMatchObject({
+        create: { visitsPerMonth: 8, monthlyExtraVisitInJanuary },
+      });
+    },
+  );
+
   it('returns 400 when name is too short', async () => {
     const req = new Request('http://localhost/api/clients', {
       method: 'POST',

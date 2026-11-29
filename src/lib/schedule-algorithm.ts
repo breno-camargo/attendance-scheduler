@@ -17,6 +17,7 @@ export interface ScheduleContract {
   preferredDays: string | null;
   systemTypes: string | null;
   visitsPerMonth: number;
+  monthlyExtraVisitInJanuary?: boolean | null;
   // Opcional — só usado pra enriquecer warnings Tier B com nome do cliente.
   // Quando vem do Prisma com include.client fica populado; em testes pode ser ausente.
   client?: { name: string } | null;
@@ -252,18 +253,23 @@ function distributeMonthVisits<C extends ScheduleContract>(
 
   const sdaiDates = new Set<string>(monthlySdai.map((s) => toDateKey(s.date)));
 
+  const visitsInMonth = (contract: C) => {
+    const extraInJanuary = contract.monthlyExtraVisitInJanuary;
+    const extraVisit = contract.frequency === 'MONTHLY' && extraInJanuary === (month % 2 === 0);
+    return (contract.visitsPerMonth ?? 1) + (extraVisit ? 1 : 0);
+  };
   const sortedContracts = [...contracts].sort((a, b) => {
     const aPref = !!a.preferredDays;
     const bPref = !!b.preferredDays;
     if (aPref !== bPref) return aPref ? -1 : 1;
-    return (a.visitsPerMonth || 0) - (b.visitsPerMonth || 0);
+    return visitsInMonth(a) - visitsInMonth(b);
   });
 
   for (const contract of sortedContracts) {
     if (!checkMonthActivity(contract, month)) continue;
 
     const hasSdaiThisMonth = monthlySdai.some((s) => s.contract.id === contract.id);
-    const visitsGoal = contract.visitsPerMonth ?? 1;
+    const visitsGoal = visitsInMonth(contract);
     if (visitsGoal <= 0) continue;
     const remaining = hasSdaiThisMonth
       ? visitsGoal - 1

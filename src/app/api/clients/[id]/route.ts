@@ -5,6 +5,7 @@ import {
   requireProfessionalInScope,
 } from '@/lib/api-utils';
 import { writeAuditLog } from '@/lib/audit-log';
+import { monthlyVisitSettings } from '@/lib/monthly-visits';
 import prisma from '@/lib/prisma';
 import { updateClientSchema } from '@/lib/schemas';
 
@@ -28,7 +29,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
 
     const validation = updateClientSchema.safeParse(body);
     if (!validation.success) {
-      return ApiUtils.error('Dados inválidos', validation.error.format(), 400);
+      return ApiUtils.error(validation.error.issues[0]?.message ?? 'Dados inválidos', null, 400);
     }
 
     const data = validation.data;
@@ -60,7 +61,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
                 data: {
                   professionalId: data.professionalId || null,
                   systemTypes: data.systemTypes || null,
-                  visitsPerMonth: data.visitsPerMonth,
+                  ...monthlyVisitSettings(data),
                   frequency: data.frequency || 'MONTHLY',
                   targetMonths: data.targetMonths || null,
                   preferredDays: data.preferredDays || null,
@@ -71,7 +72,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
               create: {
                 professionalId: data.professionalId || null,
                 systemTypes: data.systemTypes || 'SDAI',
-                visitsPerMonth: data.visitsPerMonth,
+                ...monthlyVisitSettings(data),
                 frequency: data.frequency || 'MONTHLY',
                 targetMonths: data.targetMonths || null,
                 preferredDays: data.preferredDays || null,
