@@ -23,6 +23,7 @@ export interface Contract {
   professional?: Professional;
   systemTypes?: string | null;
   visitsPerMonth: number;
+  monthlyExtraVisitInJanuary?: boolean | null;
   frequency: 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL';
   targetMonths?: string | null;
   preferredDays?: string | null;

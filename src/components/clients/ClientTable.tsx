@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { GlassCard } from '@/components/ui/glass-card';
 import { parseSystemTypes } from '@/lib/formatting';
+import { monthlyVisitsAverage } from '@/lib/monthly-visits';
 import type { Client, Professional } from '@/types';
 
 interface ClientTableProps {
@@ -349,7 +350,7 @@ export default function ClientTable({
             const contract = c.contracts?.[0];
             const freqLabel =
               contract?.frequency === 'MONTHLY'
-                ? `${contract?.visitsPerMonth}x / mês`
+                ? `${monthlyVisitsAverage(contract).toLocaleString('pt-BR')}x / mês`
                 : (FREQ_LABELS[contract?.frequency ?? ''] ?? '—');
             const hasSchedule = (contract?._count?.appointments ?? 0) > 0;
             const systems = parseSystemTypes(contract?.systemTypes);

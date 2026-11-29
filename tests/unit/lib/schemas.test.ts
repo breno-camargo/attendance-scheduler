@@ -65,6 +65,34 @@ describe('clientSchema', () => {
     if (result.success) expect(result.data.visitsPerMonth).toBe(4);
   });
 
+  it.each(['8,5', '8.5', 8.5])(
+    'accepts a monthly half-step with a January choice (%s)',
+    (visitsPerMonth) => {
+      const result = clientSchema.safeParse({
+        ...validMinimal,
+        visitsPerMonth,
+        monthlyExtraVisitInJanuary: false,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.visitsPerMonth).toBe(8.5);
+    },
+  );
+
+  it('requires a January choice for an alternating monthly contract', () => {
+    expect(clientSchema.safeParse({ ...validMinimal, visitsPerMonth: 8.5 }).success).toBe(false);
+  });
+
+  it('rejects fractional visit counts on contracts outside the monthly frequency', () => {
+    expect(
+      clientSchema.safeParse({
+        ...validMinimal,
+        frequency: 'BIMONTHLY',
+        visitsPerMonth: 8.5,
+        monthlyExtraVisitInJanuary: true,
+      }).success,
+    ).toBe(false);
+  });
+
   it('defaults visitsPerMonth to 2 when the value is not a valid number', () => {
     const result = clientSchema.safeParse({ ...validMinimal, visitsPerMonth: 'abc' });
     expect(result.success).toBe(true);

@@ -6,6 +6,7 @@ import {
   requireAuthWithScope,
   requireProfessionalInScope,
 } from '@/lib/api-utils';
+import { monthlyVisitSettings } from '@/lib/monthly-visits';
 import prisma from '@/lib/prisma';
 import { checkApiRateLimit } from '@/lib/rate-limit';
 import { annualScheduleWhere } from '@/lib/schedule-year';
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     const validation = clientSchema.safeParse(body);
 
     if (!validation.success) {
-      return ApiUtils.error('Dados inválidos', validation.error.format(), 400);
+      return ApiUtils.error(validation.error.issues[0]?.message ?? 'Dados inválidos', null, 400);
     }
 
     const data = validation.data;
@@ -91,10 +92,7 @@ export async function POST(request: Request) {
         phone: data.phone || null,
         contracts: {
           create: {
-            visitsPerMonth:
-              typeof data.visitsPerMonth === 'string'
-                ? parseInt(data.visitsPerMonth)
-                : data.visitsPerMonth,
+            ...monthlyVisitSettings(data),
             frequency: data.frequency || 'MONTHLY',
             targetMonths: data.targetMonths || null,
             systemTypes: data.systemTypes || null,

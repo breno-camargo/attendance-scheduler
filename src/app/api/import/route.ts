@@ -3,6 +3,7 @@ import type { Worksheet } from 'exceljs';
 import { ApiUtils, rateLimitKeyFromSession, requireAuthWithScope } from '@/lib/api-utils';
 import { audit } from '@/lib/audit';
 import { parseSystemTypes } from '@/lib/formatting';
+import { parseMonthlyVisits } from '@/lib/monthly-visits';
 import prisma from '@/lib/prisma';
 import { checkImportRateLimit } from '@/lib/rate-limit';
 
@@ -187,7 +188,15 @@ export async function POST(request: Request) {
       // Normaliza tokens individualmente (trim + upper) e re-junta sem espaços
       // pra que o front consiga bater com DEFAULT_SYSTEMS no .includes()
       const systemTypes = parseSystemTypes(String(row['Sistemas'] ?? '')).join(',');
-      const visitsPerMonth = parseInt(String(row['Visitas/Mês'] ?? row['Visitas'] ?? '2')) || 2;
+      const rawVisits = String(row['Visitas/Mês'] ?? row['Visitas'] ?? '2');
+      const monthlyVisits = parseMonthlyVisits(rawVisits);
+      if (Number.isFinite(monthlyVisits) && !Number.isInteger(monthlyVisits)) {
+        errors.push(
+          `Linha ${lineNum}: configure a alternância de visitas no cadastro do contrato.`,
+        );
+        continue;
+      }
+      const visitsPerMonth = parseInt(rawVisits) || 2;
       const freqRaw = String(row['Frequência'] ?? row['Frequencia'] ?? 'mensal')
         .trim()
         .toLowerCase();

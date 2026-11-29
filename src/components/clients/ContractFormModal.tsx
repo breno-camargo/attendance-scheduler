@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { clientsApi } from '@/lib/api-client';
 import { capitalizeName, formatPhone, parseSystemTypes } from '@/lib/formatting';
+import { monthlyVisitsAverage, parseMonthlyVisits } from '@/lib/monthly-visits';
 import type { Client, Professional } from '@/types';
 
 interface ContractFormModalProps {
@@ -50,6 +51,7 @@ export default function ContractFormModal({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [visitsPerMonth, setVisitsPerMonth] = useState('2');
+  const [januaryVisits, setJanuaryVisits] = useState('');
   const [frequency, setFrequency] = useState('MONTHLY');
   const [targetMonths, setTargetMonths] = useState<number[]>([]);
   const [professionalId, setProfessionalId] = useState('');
@@ -59,6 +61,10 @@ export default function ContractFormModal({
   const [saving, setSaving] = useState(false);
   const [newSystem, setNewSystem] = useState('');
   const isMonthly = frequency === 'MONTHLY';
+  const monthlyAverage = parseMonthlyVisits(visitsPerMonth);
+  const alternates =
+    isMonthly && monthlyAverage >= 1 && monthlyAverage < 30 && monthlyAverage % 1 === 0.5;
+  const lowerVisits = Math.floor(monthlyAverage);
   const period =
     frequency === 'BIMONTHLY'
       ? 2
@@ -76,7 +82,16 @@ export default function ContractFormModal({
       setName(initialData?.name || '');
       setPhone(initialPhone);
       if (contract) {
-        setVisitsPerMonth(contract.visitsPerMonth?.toString() || '2');
+        setVisitsPerMonth(
+          monthlyVisitsAverage(contract).toLocaleString('pt-BR', { useGrouping: false }),
+        );
+        setJanuaryVisits(
+          contract.monthlyExtraVisitInJanuary == null
+            ? ''
+            : contract.monthlyExtraVisitInJanuary
+              ? 'high'
+              : 'low',
+        );
         setFrequency(contract.frequency || 'MONTHLY');
         setProfessionalId(contract.professionalId || '');
         const savedSystems = parseSystemTypes(contract.systemTypes);
@@ -92,6 +107,7 @@ export default function ContractFormModal({
         );
       } else {
         setVisitsPerMonth('2');
+        setJanuaryVisits('');
         setFrequency('MONTHLY');
         setTargetMonths([]);
         setProfessionalId(professionals[0]?.id || '');
@@ -146,11 +162,27 @@ export default function ContractFormModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      isMonthly &&
+      (monthlyAverage < 1 || monthlyAverage > 30 || !Number.isInteger(monthlyAverage * 2))
+    ) {
+      showToast('Informe de 1 a 30 visitas, em passos de 0,5.', 'error');
+      return;
+    }
+    if (alternates && !januaryVisits) {
+      showToast('Escolha a quantidade de visitas em janeiro.', 'error');
+      return;
+    }
     setSaving(true);
     const payload = {
       name: capitalizeName(name),
       phone: editingId && phone === initialPhone && phone.includes('*') ? undefined : phone,
-      visitsPerMonth,
+      visitsPerMonth: isMonthly
+        ? monthlyAverage
+        : lowerVisits >= 1 && lowerVisits <= 30
+          ? lowerVisits
+          : 2,
+      ...(alternates && { monthlyExtraVisitInJanuary: januaryVisits === 'high' }),
       frequency,
       targetMonths: isMonthly ? '' : targetMonths.join(','),
       professionalId,
@@ -264,6 +296,7 @@ export default function ContractFormModal({
               onChange={(e) => {
                 setFrequency(e.target.value);
                 setTargetMonths([]);
+                setJanuaryVisits('');
               }}
               required
               style={{ cursor: 'pointer' }}
@@ -283,9 +316,8 @@ export default function ContractFormModal({
               <input
                 id="contract-visits"
                 className="form-input"
-                type="number"
-                min="1"
-                max="30"
+                type="text"
+                inputMode="decimal"
                 value={visitsPerMonth}
                 onChange={(e) => setVisitsPerMonth(e.target.value)}
                 required
@@ -312,6 +344,25 @@ export default function ContractFormModal({
             </select>
           </div>
         </div>
+
+        {alternates && (
+          <div className="form-field">
+            <label htmlFor="contract-january-visits" className="form-label">
+              Visitas em janeiro
+            </label>
+            <select
+              id="contract-january-visits"
+              className="form-input"
+              value={januaryVisits}
+              onChange={(e) => setJanuaryVisits(e.target.value)}
+              required
+            >
+              <option value="">Selecione quantas visitas fazer em janeiro</option>
+              <option value="low">{lowerVisits} visitas</option>
+              <option value="high">{lowerVisits + 1} visitas</option>
+            </select>
+          </div>
+        )}
 
         {!isMonthly && (
           <div className="form-field" role="group" aria-labelledby="contract-visit-months">

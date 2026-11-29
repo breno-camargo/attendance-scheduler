@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { EMAIL_DOMAIN } from './constants';
 import { parseSystemTypes } from './formatting';
+import { parseMonthlyVisits } from './monthly-visits';
 
 const cuidSchema = z.string().regex(/^c[a-z0-9]{24}$/, 'ID inválido');
 const dateInputSchema = z
@@ -19,13 +20,18 @@ export const changePasswordSchema = z.object({
 });
 
 // Esquema para Clientes (Prédios/Shoppings)
-export const clientSchema = z.object({
+const clientFields = z.object({
   name: z.string().min(2, 'Nome do cliente é obrigatório').max(200),
   phone: z.string().max(20).optional().or(z.literal('')),
   visitsPerMonth: z
     .string()
     .or(z.number())
-    .transform((v) => Number(v) || 2),
+    .transform((v) => parseMonthlyVisits(v) || 2)
+    .refine(
+      (v) => v >= 1 && v <= 30 && Number.isInteger(v * 2),
+      'Informe de 1 a 30 visitas, em passos de 0,5',
+    ),
+  monthlyExtraVisitInJanuary: z.boolean().optional(),
   frequency: z.enum(['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL']),
   targetMonths: z.string().max(50).optional(),
   professionalId: z.string().max(50).optional(),
@@ -38,12 +44,34 @@ export const clientSchema = z.object({
   preferredDays: z.string().max(20).optional(),
 });
 
-export const updateClientSchema = clientSchema.extend({
-  phone: clientSchema.shape.phone.refine(
-    (phone) => !phone?.includes('*'),
-    'Informe o telefone completo',
-  ),
-});
+function validateMonthlyAlternation(data: z.output<typeof clientFields>, ctx: z.RefinementCtx) {
+  if (data.visitsPerMonth % 1 === 0.5) {
+    if (data.frequency !== 'MONTHLY') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['frequency'],
+        message: 'A alternância de visitas exige frequência mensal',
+      });
+    } else if (data.monthlyExtraVisitInJanuary === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['monthlyExtraVisitInJanuary'],
+        message: 'Escolha a quantidade de visitas em janeiro',
+      });
+    }
+  }
+}
+
+export const clientSchema = clientFields.superRefine(validateMonthlyAlternation);
+
+export const updateClientSchema = clientFields
+  .extend({
+    phone: clientFields.shape.phone.refine(
+      (phone) => !phone?.includes('*'),
+      'Informe o telefone completo',
+    ),
+  })
+  .superRefine(validateMonthlyAlternation);
 
 // Esquema para Profissionais (Técnicos)
 export const professionalSchema = z.object({

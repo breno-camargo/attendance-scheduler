@@ -97,6 +97,35 @@ describe('schedule-algorithm', () => {
   });
 
   describe('generateYearSchedule', () => {
+    it.each([true, false])(
+      'alternates 8 and 9 visits based on the January choice (%s)',
+      (monthlyExtraVisitInJanuary) => {
+        const { appointments, warnings } = generateYearSchedule(
+          [
+            makeContract({
+              visitsPerMonth: 8,
+              monthlyExtraVisitInJanuary,
+              systemTypes: 'SDAI,CFTV',
+            }),
+          ],
+          2027,
+          new Set(),
+        );
+
+        const monthlyCounts = Array.from({ length: 12 }, () => 0);
+        for (const appointment of appointments) monthlyCounts[appointment.date.getUTCMonth()]++;
+
+        expect(warnings).toEqual([]);
+        expect(appointments).toHaveLength(102);
+        expect(monthlyCounts).toEqual(
+          Array.from({ length: 12 }, (_, month) =>
+            monthlyExtraVisitInJanuary === (month % 2 === 0) ? 9 : 8,
+          ),
+        );
+        expect(appointments.filter(({ type }) => type === 'TESTE_SDAI')).toHaveLength(4);
+      },
+    );
+
     it('generates quarterly SDAI tests only for exact SDAI system tokens', () => {
       const { appointments } = generateYearSchedule(
         [makeContract({ systemTypes: 'SDAI2,CFTV', visitsPerMonth: 1 })],
