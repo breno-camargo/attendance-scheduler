@@ -48,9 +48,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const result = await requireAuthWithScope();
   if ('error' in result) return result.error;
-  if (result.auth.scope === 'filtered') {
-    return ApiUtils.error('Apenas o coordenador pode cadastrar tÃ©cnicos', null, 403);
-  }
+  const { auth } = result;
 
   try {
     const body = await request.json();
@@ -61,38 +59,42 @@ export async function POST(request: Request) {
       return ApiUtils.error('Dados inválidos', validation.error.format(), 400);
     }
 
-    const data = validation.data;
-
-    // Lógica de e-mail automático (se enviado apenas o prefixo)
-    const emailPrefix = data.email || '';
-    const email =
-      emailPrefix && !emailPrefix.includes('@')
-        ? `${emailPrefix}@${process.env.EMAIL_DOMAIN || 'compasss.com.br'}`
-        : emailPrefix;
-
-    if (!email) {
-      return ApiUtils.error('E-mail é obrigatório', null, 400);
+    const { name, email, phone, supervisorId, contractIds } = validation.data;
+    if (auth.scope === 'filtered') {
+      if (supervisorId !== undefined && supervisorId !== auth.internalContactId) {
+        return ApiUtils.error(
+          'O técnico deve ficar vinculado ao responsável da sua equipe',
+          null,
+          403,
+        );
+      }
+      if (contractIds?.length) {
+        return ApiUtils.error(
+          'Apenas o administrador pode vincular contratos sem técnico',
+          null,
+          403,
+        );
+      }
     }
 
-    const prof = await prisma.professional.create({
-      data: {
-        name: ApiUtils.capitalizeName(data.name),
-        email: email,
-        phone: data.phone || null,
-        supervisorId: data.supervisorId || null,
-      },
-    });
+    const data = {
+      name: ApiUtils.capitalizeName(name),
+      email,
+      phone: phone || null,
+      supervisorId: auth.scope === 'filtered' ? auth.internalContactId : supervisorId || null,
+    };
+    const professional = contractIds?.length
+      ? await prisma.$transaction(async (tx) => {
+          const created = await tx.professional.create({ data });
+          await tx.contract.updateMany({
+            where: { id: { in: contractIds }, professionalId: null },
+            data: { professionalId: created.id },
+          });
+          return created;
+        })
+      : await prisma.professional.create({ data });
 
-    // Vincula contratos sem técnico se enviados
-    const contractIds = data.contractIds;
-    if (Array.isArray(contractIds) && contractIds.length > 0) {
-      await prisma.contract.updateMany({
-        where: { id: { in: contractIds }, professionalId: null },
-        data: { professionalId: prof.id },
-      });
-    }
-
-    return ApiUtils.success(prof, 201);
+    return ApiUtils.success(professional, 201);
   } catch (error: unknown) {
     return ApiUtils.error('Erro interno ao criar técnico', error);
   }
