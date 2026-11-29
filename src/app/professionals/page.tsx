@@ -1,4 +1,5 @@
 'use client';
+import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -7,11 +8,12 @@ import { GlassCard } from '@/components/ui/glass-card';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { clientsApi, professionalsApi, staffApi } from '@/lib/api-client';
-import { EMAIL_DOMAIN } from '@/lib/constants';
+import { canCreateTeamAccess, EMAIL_DOMAIN, migrateRole } from '@/lib/constants';
 import { capitalizeName, formatPhone } from '@/lib/formatting';
 import type { Contract, InternalContact, Professional } from '@/types';
 
 export default function ProfessionalsPage() {
+  const { data: session, status } = useSession();
   const { showToast } = useToast();
   const formId = 'professional-form';
   const [confirmModal, confirm] = useConfirm();
@@ -27,6 +29,12 @@ export default function ProfessionalsPage() {
   const [selectedContracts, setSelectedContracts] = useState<string[]>([]);
   const [supervisors, setSupervisors] = useState<InternalContact[]>([]);
   const [supervisorId, setSupervisorId] = useState<string>('');
+  const contactId = session?.user?.internalContactId;
+  const isAdmin =
+    status === 'authenticated' &&
+    (!contactId || session?.user?.role?.toLowerCase().includes('coordenador'));
+  const responsible = supervisors.find(({ id }) => id === contactId);
+  const responsibleRole = migrateRole(responsible?.role || session?.user?.role || '');
 
   const carregarDados = useCallback(async () => {
     try {
@@ -37,10 +45,9 @@ export default function ProfessionalsPage() {
       ]);
       if (profsRes.data) setProfessionals(profsRes.data);
       if (staffRes.data) {
-        const supRoles = ['técnico de sistemas (líder)', 'supervisor'];
         setSupervisors(
           staffRes.data
-            .filter((s) => supRoles.includes((s.role || '').toLowerCase()))
+            .filter((s) => canCreateTeamAccess(s.role))
             .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
         );
       }
@@ -73,13 +80,14 @@ export default function ProfessionalsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (status !== 'authenticated') return;
     const payload: Record<string, unknown> = {
       name,
       email: `${emailPrefix.split('@')[0]}@${EMAIL_DOMAIN}`,
       phone,
-      supervisorId: supervisorId || null,
+      ...(isAdmin && { supervisorId: supervisorId || null }),
     };
-    if (!editingId && selectedContracts.length > 0) {
+    if (isAdmin && !editingId && selectedContracts.length > 0) {
       payload.contractIds = selectedContracts;
     }
     try {
@@ -148,6 +156,7 @@ export default function ProfessionalsPage() {
             setIsModalOpen(true);
           }}
           className="btn-primary"
+          disabled={status !== 'authenticated'}
         >
           + Novo Técnico
         </button>
@@ -219,28 +228,38 @@ export default function ProfessionalsPage() {
               maxLength={15}
             />
           </div>
-          {supervisors.length > 0 && (
+          {(isAdmin || contactId) && (
             <div className="form-field">
               <label htmlFor="prof-supervisor" className="form-label">
                 Responsável direto
               </label>
-              <select
-                id="prof-supervisor"
-                className="form-input"
-                value={supervisorId}
-                onChange={(e) => setSupervisorId(e.target.value)}
-                style={{ cursor: 'pointer' }}
-              >
-                <option value="">Sem responsável direto</option>
-                {supervisors.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} — {s.role}
-                  </option>
-                ))}
-              </select>
+              {isAdmin ? (
+                <select
+                  id="prof-supervisor"
+                  className="form-input"
+                  value={supervisorId}
+                  onChange={(e) => setSupervisorId(e.target.value)}
+                >
+                  <option value="">Sem responsável direto</option>
+                  {supervisors.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} — {migrateRole(s.role)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="prof-supervisor"
+                  className="form-input"
+                  value={[responsible?.name || session?.user?.name, responsibleRole]
+                    .filter(Boolean)
+                    .join(' — ')}
+                  readOnly
+                />
+              )}
             </div>
           )}
-          {!editingId && unassignedContracts.length > 0 && (
+          {isAdmin && !editingId && unassignedContracts.length > 0 && (
             <div className="form-field">
               <label className="form-label">Vincular Contratos sem Técnico</label>
               <div

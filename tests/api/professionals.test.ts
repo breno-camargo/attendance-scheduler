@@ -29,6 +29,7 @@ import {
   PUT as PUT_PROFESSIONAL,
 } from '@/app/api/professionals/[id]/route';
 import { GET, POST } from '@/app/api/professionals/route';
+import { TECHNICAL_LEADER_ROLE } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 
 const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>>;
@@ -148,21 +149,48 @@ describe('POST /api/professionals', () => {
     const body = await response.json();
     expect(body.name).toBe('Carlos Silva');
     expect(body.email).toBe('carlos@compasss.com.br');
+    expect(prismaMock.professional.create).toHaveBeenCalledWith({
+      data: { ...validProfessionalBody, supervisorId: null },
+    });
   });
 
-  it('returns 403 when filtered user tries to create a professional', async () => {
+  it.each(['Supervisor', TECHNICAL_LEADER_ROLE])(
+    'assigns a technician to the signed-in %s',
+    async (role) => {
+      mockGetServerSession.mockResolvedValueOnce({ user: { ...filteredUser.user, role } });
+      const supervisorId = filteredUser.user.internalContactId;
+      prismaMock.professional.create.mockResolvedValue({ ...mockProfessional, supervisorId });
+
+      const req = new Request('http://localhost/api/professionals', {
+        method: 'POST',
+        body: JSON.stringify(validProfessionalBody),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const response = await POST(req);
+      expect(response.status).toBe(201);
+      expect(prismaMock.professional.create).toHaveBeenCalledWith({
+        data: { ...validProfessionalBody, supervisorId },
+      });
+    },
+  );
+
+  it.each([
+    { supervisorId: null },
+    { supervisorId: '' },
+    { supervisorId: 'cbbbbbbbbbbbbbbbbbbbbbbbb' },
+    { contractIds: ['cbbbbbbbbbbbbbbbbbbbbbbbb'] },
+  ])('blocks a team lead from bypassing the creation scope (%j)', async (fields) => {
     mockGetServerSession.mockResolvedValueOnce(filteredUser);
-
-    const req = new Request('http://localhost/api/professionals', {
-      method: 'POST',
-      body: JSON.stringify(validProfessionalBody),
-      headers: { 'Content-Type': 'application/json' },
-    });
-
-    const response = await POST(req);
-
+    const response = await POST(
+      new Request('http://localhost/api/professionals', {
+        method: 'POST',
+        body: JSON.stringify({ ...validProfessionalBody, ...fields }),
+      }),
+    );
     expect(response.status).toBe(403);
     expect(prismaMock.professional.create).not.toHaveBeenCalled();
+    expect(prismaMock.contract.updateMany).not.toHaveBeenCalled();
   });
 
   it('stores a full email as-is without appending a domain', async () => {
@@ -341,22 +369,41 @@ describe('POST /api/professionals', () => {
 describe('PUT /api/professionals/[id]', () => {
   const validProfessionalId = 'cabcdefghijklmnopqrstuvwx';
 
-  it('returns 403 when filtered user reassigns a professional to another supervisor', async () => {
+  it.each(['cbbbbbbbbbbbbbbbbbbbbbbbb', null, ''])(
+    'blocks a filtered reassignment or unlink (%s)',
+    async (supervisorId) => {
+      mockGetServerSession.mockResolvedValueOnce(filteredUser);
+
+      const req = new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validProfessionalBody, supervisorId }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const response = await PUT_PROFESSIONAL(req, {
+        params: Promise.resolve({ id: validProfessionalId }),
+      });
+
+      expect(response.status).toBe(403);
+      expect(prismaMock.professional.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires ownership in the update query when a team lead edits a technician', async () => {
     mockGetServerSession.mockResolvedValueOnce(filteredUser);
-    prismaMock.professional.findMany.mockResolvedValue([{ id: validProfessionalId }] as any);
-
-    const req = new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
-      method: 'PUT',
-      body: JSON.stringify({ ...validProfessionalBody, supervisorId: 'cbbbbbbbbbbbbbbbbbbbbbbbb' }),
-      headers: { 'Content-Type': 'application/json' },
-    });
-
-    const response = await PUT_PROFESSIONAL(req, {
-      params: Promise.resolve({ id: validProfessionalId }),
-    });
-
-    expect(response.status).toBe(403);
-    expect(prismaMock.professional.update).not.toHaveBeenCalled();
+    const supervisorId = filteredUser.user.internalContactId;
+    prismaMock.professional.update.mockResolvedValue({ ...mockProfessional, supervisorId });
+    const response = await PUT_PROFESSIONAL(
+      new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
+        method: 'PUT',
+        body: JSON.stringify(validProfessionalBody),
+      }),
+      { params: Promise.resolve({ id: validProfessionalId }) },
+    );
+    expect(response.status).toBe(200);
+    expect(prismaMock.professional.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: validProfessionalId, supervisorId } }),
+    );
   });
 });
 

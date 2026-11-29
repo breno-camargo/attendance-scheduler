@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { getServerSession, type Session } from 'next-auth';
 
@@ -83,7 +82,7 @@ export async function getScopedProfessionalIds(auth: AuthScope): Promise<string[
   return profs.map((p) => p.id);
 }
 
-export function professionalScopeWhere(auth: AuthScope): Prisma.ProfessionalWhereInput | undefined {
+export function professionalScopeWhere(auth: AuthScope) {
   if (auth.scope === 'all') return undefined;
 
   return { supervisorId: auth.internalContactId };
