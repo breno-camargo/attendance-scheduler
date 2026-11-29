@@ -1,10 +1,4 @@
-import {
-  ApiUtils,
-  getClientIp,
-  parsePagination,
-  requireAuth,
-  requireAuthWithScope,
-} from '@/lib/api-utils';
+import { ApiUtils, getClientIp, parsePagination, requireAuthWithScope } from '@/lib/api-utils';
 import { migrateRole, UNIQUE_ROLES } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 import { checkApiRateLimit } from '@/lib/rate-limit';
@@ -16,8 +10,8 @@ export const dynamic = 'force-dynamic';
  * GET /api/internal-contacts?page=1&limit=200
  */
 export async function GET(request: Request) {
-  const authError = await requireAuth();
-  if (authError) return authError;
+  const result = await requireAuthWithScope();
+  if ('error' in result) return result.error;
 
   const allowed = await checkApiRateLimit(getClientIp(request));
   if (!allowed)
@@ -27,6 +21,7 @@ export async function GET(request: Request) {
     const { skip, take } = parsePagination(request.url);
     const contacts = await prisma.internalContact.findMany({
       orderBy: { createdAt: 'desc' },
+      include: result.auth.scope === 'all' ? { _count: { select: { users: true } } } : undefined,
       skip,
       take,
     });
@@ -48,7 +43,7 @@ export async function POST(request: Request) {
 
     const validation = internalContactSchema.safeParse(body);
     if (!validation.success) {
-      return ApiUtils.error('Dados inválidos', validation.error.format(), 400);
+      return ApiUtils.error(validation.error.issues[0]?.message ?? 'Dados inválidos', null, 400);
     }
 
     const data = validation.data;
@@ -73,8 +68,8 @@ export async function POST(request: Request) {
           data: {
             name: ApiUtils.capitalizeName(data.name),
             role: role || null,
-            phone: data.phone || null,
-            email: data.email || null,
+            phone: data.phone,
+            email: data.email,
           },
         });
       },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { EMAIL_DOMAIN } from './constants';
 import { parseSystemTypes } from './formatting';
 
 const cuidSchema = z.string().regex(/^c[a-z0-9]{24}$/, 'ID inválido');
@@ -7,6 +8,15 @@ const dateInputSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, 'Data inválida')
   .refine((v) => !isNaN(Date.parse(v)), 'Data inválida');
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().optional(),
+  newPassword: z
+    .string()
+    .min(8)
+    .regex(/[a-zA-Z]/)
+    .regex(/\d/),
+});
 
 // Esquema para Clientes (Prédios/Shoppings)
 export const clientSchema = z.object({
@@ -48,9 +58,26 @@ export const professionalSchema = z.object({
 export const internalContactSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(200),
   role: z.string().max(100).optional().or(z.literal('')),
-  phone: z.string().max(20).optional().or(z.literal('')),
-  email: z.string().max(200).optional().or(z.literal('')),
+  phone: z
+    .string({ error: 'Celular é obrigatório' })
+    .trim()
+    .min(1, 'Celular é obrigatório')
+    .max(20),
+  email: z
+    .string({ error: 'E-mail é obrigatório' })
+    .trim()
+    .min(1, 'E-mail é obrigatório')
+    .max(200)
+    .email('Informe um e-mail válido'),
 });
+
+export const teamAccessEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .email()
+  .refine((email) => email.endsWith(`@${EMAIL_DOMAIN.toLowerCase()}`));
 
 // Esquema para Agendamentos Manuais
 export const appointmentSchema = z.object({

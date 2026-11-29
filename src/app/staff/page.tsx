@@ -2,6 +2,7 @@
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 
+import CreateAccessModal from '@/components/staff/create-access-modal';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -9,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { staffApi } from '@/lib/api-client';
 import {
+  canCreateTeamAccess,
   EMAIL_DOMAIN,
   MAINT_ROLES,
   migrateRole,
@@ -59,13 +61,16 @@ function StaffItem({
   onEdit,
   onDelete,
   canEdit,
+  onCreateAccess,
 }: {
   s: StaffMember;
   index: number;
   onEdit: (s: StaffMember) => void;
   onDelete: (id: string, name: string) => void;
   canEdit: boolean;
+  onCreateAccess?: (s: StaffMember) => void;
 }) {
+  const hasAccess = (s._count?.users ?? 0) > 0;
   const initials = s.name
     .trim()
     .split(' ')
@@ -134,6 +139,7 @@ function StaffItem({
                 {s.name}
               </strong>
               <Badge variant="primary">{s.role}</Badge>
+              {hasAccess && <Badge variant="outline">Acesso cadastrado</Badge>}
             </div>
             <div
               className="info-row-mobile"
@@ -184,10 +190,27 @@ function StaffItem({
 
         {canEdit && (
           <div className="card-actions">
+            {onCreateAccess && !hasAccess && (
+              <button
+                type="button"
+                onClick={() => onCreateAccess(s)}
+                className="btn-icon btn-icon-green"
+              >
+                <span aria-hidden="true" style={{ fontSize: '1.1rem' }}>
+                  🔑
+                </span>
+                Criar acesso
+              </button>
+            )}
             <button onClick={() => onEdit(s)} className="btn-icon btn-icon-orange">
               <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
             </button>
-            <button onClick={() => onDelete(s.id, s.name)} className="btn-icon btn-icon-red">
+            <button
+              onClick={() => onDelete(s.id, s.name)}
+              className="btn-icon btn-icon-red"
+              disabled={hasAccess}
+              title={hasAccess ? 'Integrante com acesso vinculado' : undefined}
+            >
               <span style={{ fontSize: '1.1rem' }}>🗑️</span>Excluir
             </button>
           </div>
@@ -204,16 +227,21 @@ export default function StaffPage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
 
   const isAdmin =
-    !session?.user?.internalContactId ||
-    (session?.user?.role || '').toLowerCase().includes('coordenador');
+    Boolean(session?.user) &&
+    (!session?.user?.internalContactId ||
+      (session?.user?.role || '').toLowerCase().includes('coordenador'));
   const myContactId = session?.user?.internalContactId;
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [emailPrefix, setEmailPrefix] = useState('');
+  const [originalEmail, setOriginalEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [accessContact, setAccessContact] = useState<StaffMember | null>(null);
   const staffFormId = 'staff-form';
+  const [originalEmailPrefix, originalEmailDomain] = originalEmail.split('@');
+  const emailDomain = (emailPrefix === originalEmailPrefix && originalEmailDomain) || EMAIL_DOMAIN;
 
   const carregarDados = useCallback(async () => {
     try {
@@ -239,6 +267,7 @@ export default function StaffPage() {
     setName('');
     setRole('');
     setEmailPrefix('');
+    setOriginalEmail('');
     setPhone('');
     setEditingId(null);
     setIsModalOpen(false);
@@ -246,7 +275,13 @@ export default function StaffPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fullEmail = emailPrefix ? `${emailPrefix.split('@')[0]}@${EMAIL_DOMAIN}` : '';
+    if (!emailPrefix.trim()) {
+      showToast(
+        isAdmin ? 'Informe o e-mail' : 'Peça ao administrador para cadastrar seu e-mail',
+        'error',
+      );
+      return;
+    }
 
     if (isAdmin && UNIQUE_ROLES.includes(role)) {
       const existing = staff.find((s) => s.role === role && s.id !== editingId);
@@ -258,7 +293,7 @@ export default function StaffPage() {
 
     const payload = {
       name,
-      email: fullEmail,
+      email: `${emailPrefix.trim()}@${emailDomain}`,
       phone,
       ...(isAdmin && { role }),
     };
@@ -289,7 +324,9 @@ export default function StaffPage() {
     setEditingId(full.id);
     setName(full.name);
     setRole(migrateRole(full.role || ''));
-    setEmailPrefix(full.email?.split('@')[0] || '');
+    const prefix = full.email?.split('@')[0] || '';
+    setEmailPrefix(prefix);
+    setOriginalEmail(full.email || '');
     setPhone(formatPhone(full.phone || ''));
     setIsModalOpen(true);
   };
@@ -304,7 +341,15 @@ export default function StaffPage() {
     if (res.ok) {
       carregarDados();
       showToast('Contato excluído com sucesso');
+    } else {
+      showToast(res.error || 'Erro ao excluir integrante', 'error');
     }
+  };
+
+  const openAccessForm = async (member: StaffMember) => {
+    const res = await staffApi.getById(member.id);
+    if (res.data) setAccessContact(res.data);
+    else showToast(res.error || 'Erro ao carregar integrante', 'error');
   };
 
   const maintGroup = staff
@@ -407,7 +452,7 @@ export default function StaffPage() {
           </div>
           <div className="form-field">
             <label htmlFor="staff-email" className="form-label">
-              E-mail (Opcional)
+              E-mail
             </label>
             <div className="email-input-wrapper">
               <input
@@ -417,26 +462,43 @@ export default function StaffPage() {
                 placeholder="usuário"
                 value={emailPrefix}
                 onChange={(e) => setEmailPrefix(e.target.value.split('@')[0])}
+                readOnly={!isAdmin}
+                required
               />
-              <span className="email-domain-badge">@{EMAIL_DOMAIN}</span>
+              <span className="email-domain-badge">@{emailDomain}</span>
             </div>
           </div>
           <div className="form-field">
             <label htmlFor="staff-phone" className="form-label">
-              Telefone (Opcional)
+              Celular
             </label>
             <input
               id="staff-phone"
               className="form-input"
-              type="text"
+              type="tel"
               placeholder="(11) 99999-9999"
               value={phone}
               onChange={(e) => setPhone(formatPhone(e.target.value))}
               maxLength={15}
+              required
             />
           </div>
         </form>
       </Modal>
+
+      {accessContact && isAdmin && (
+        <CreateAccessModal
+          contact={accessContact}
+          onClose={() => setAccessContact(null)}
+          onCreated={(id) =>
+            setStaff((current) =>
+              current.map((member) =>
+                member.id === id ? { ...member, _count: { users: 1 } } : member,
+              ),
+            )
+          }
+        />
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
         <section>
@@ -455,6 +517,9 @@ export default function StaffPage() {
                   onEdit={handleEdit}
                   onDelete={handleDelete}
                   canEdit={isAdmin || s.id === myContactId}
+                  onCreateAccess={
+                    isAdmin && canCreateTeamAccess(s.role) ? openAccessForm : undefined
+                  }
                 />
               ))}
             </ul>

@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { mockDeep } from 'vitest-mock-extended';
 import { mockReset } from 'vitest-mock-extended';
@@ -24,8 +25,10 @@ vi.mock('next-auth', () => ({
 }));
 vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 
+import { POST as CREATE_ACCESS } from '@/app/api/internal-contacts/[id]/access/route';
 import { PUT, DELETE } from '@/app/api/internal-contacts/[id]/route';
 import { GET, POST } from '@/app/api/internal-contacts/route';
+import { EMAIL_DOMAIN, TECHNICAL_LEADER_ROLE } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 
 const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>>;
@@ -62,6 +65,95 @@ const validContactBody = {
   phone: '(11) 91234-5678',
   email: 'maria@compasss.com.br',
 };
+
+describe('POST /api/internal-contacts/[id]/access', () => {
+  const createAccess = (body?: Record<string, unknown>) =>
+    CREATE_ACCESS(
+      new Request(`http://localhost/api/internal-contacts/${validId}/access`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+
+  it('denies a supervisor account even for its own contact', async () => {
+    mockGetServerSession.mockResolvedValueOnce({
+      user: { role: 'Supervisor', internalContactId: validId },
+    });
+    expect((await createAccess()).status).toBe(403);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'maria@example.test'])('rejects an unusable contact email (%s)', async (email) => {
+    prismaMock.internalContact.findUnique.mockResolvedValue({
+      ...mockContact,
+      email,
+      _count: { users: 0 },
+    } as typeof mockContact);
+    expect((await createAccess()).status).toBe(400);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it('uses the email prefix as the hashed initial password and forces a password change', async () => {
+    const contact = {
+      ...mockContact,
+      role: TECHNICAL_LEADER_ROLE,
+      email: `maria.oliveira@${EMAIL_DOMAIN}`,
+      _count: { users: 0 },
+    };
+    prismaMock.internalContact.findUnique.mockResolvedValue(contact);
+    const user = { id: validId, name: contact.name } as Awaited<
+      ReturnType<typeof prisma.user.create>
+    >;
+    prismaMock.user.create.mockResolvedValue(user);
+
+    const response = await createAccess({ username: 'outro.usuario' });
+    const body = await response.json();
+    expect(response.status).toBe(201);
+    expect(body).toEqual({
+      email: `maria.oliveira@${EMAIL_DOMAIN}`,
+      temporaryPassword: 'maria.oliveira',
+    });
+    const data = prismaMock.user.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      username: 'maria.oliveira',
+      name: contact.name,
+      internalContactId: validId,
+      mustChangePassword: true,
+    });
+    expect(data.password).not.toBe(body.temporaryPassword);
+    expect(await bcrypt.compare(body.temporaryPassword, data.password)).toBe(true);
+    const audit = prismaMock.auditLog.create.mock.calls[0][0].data;
+    expect(audit).toMatchObject({ action: 'TEAM_ACCESS_CREATED', entityId: user.id });
+    expect(JSON.stringify(audit)).not.toContain(body.temporaryPassword);
+  });
+
+  it('rejects an existing login tied to the same contact', async () => {
+    const contact = { ...mockContact, _count: { users: 1 } };
+    prismaMock.internalContact.findUnique.mockResolvedValue(contact);
+    expect((await createAccess()).status).toBe(409);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it('returns a conflict if another account already uses the username', async () => {
+    const contact = { ...mockContact, _count: { users: 0 } };
+    prismaMock.internalContact.findUnique.mockResolvedValue(contact);
+    prismaMock.user.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Duplicate username', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    expect((await createAccess()).status).toBe(409);
+  });
+
+  it('rejects a role outside the team leads', async () => {
+    const contact = { ...mockContact, role: 'Gerente', _count: { users: 0 } };
+    prismaMock.internalContact.findUnique.mockResolvedValue(contact);
+    expect((await createAccess()).status).toBe(400);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+});
 
 // ---------------------------------------------------------------------------
 // GET /api/internal-contacts
@@ -126,7 +218,12 @@ describe('POST /api/internal-contacts', () => {
     const response = await POST(
       new Request('http://localhost/api/internal-contacts', {
         method: 'POST',
-        body: JSON.stringify({ name: leader.name, role: leader.role, supervisorId: validId }),
+        body: JSON.stringify({
+          ...validContactBody,
+          name: leader.name,
+          role: leader.role,
+          supervisorId: validId,
+        }),
       }),
     );
 
@@ -268,7 +365,7 @@ describe('POST /api/internal-contacts', () => {
     expect(resBody).toHaveProperty('error');
   });
 
-  it('stores null for optional fields when not provided', async () => {
+  it('still allows omitting the role when contact details are provided', async () => {
     // @ts-expect-error — simplified mock return doesn't match full Prisma client type
     prismaMock.internalContact.create.mockImplementation(async ({ data }: any) => ({
       ...mockContact,
@@ -279,7 +376,7 @@ describe('POST /api/internal-contacts', () => {
 
     const req = new Request('http://localhost/api/internal-contacts', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Carlos Minimo' }),
+      body: JSON.stringify({ ...validContactBody, role: undefined }),
       headers: { 'Content-Type': 'application/json' },
     });
 
@@ -288,8 +385,23 @@ describe('POST /api/internal-contacts', () => {
     expect(response.status).toBe(201);
     const createCall = prismaMock.internalContact.create.mock.calls[0][0] as any;
     expect(createCall.data.role).toBeNull();
-    expect(createCall.data.phone).toBeNull();
-    expect(createCall.data.email).toBeNull();
+    expect(createCall.data.phone).toBe(validContactBody.phone);
+    expect(createCall.data.email).toBe(validContactBody.email);
+  });
+
+  it.each([
+    [{ email: undefined }, 'E-mail é obrigatório'],
+    [{ phone: '  ' }, 'Celular é obrigatório'],
+  ])('rejects a new contact with missing details (%j)', async (fields, message) => {
+    const response = await POST(
+      new Request('http://localhost/api/internal-contacts', {
+        method: 'POST',
+        body: JSON.stringify({ ...validContactBody, ...fields }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: message });
+    expect(prismaMock.internalContact.create).not.toHaveBeenCalled();
   });
 
   it('returns 500 when Prisma create throws', async () => {
@@ -368,6 +480,79 @@ describe('PUT /api/internal-contacts/[id]', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.name).toBe('Joao dos Santos');
+  });
+
+  it('updates a linked team login together with the contact email', async () => {
+    const linkedContact = { ...mockContact, _count: { users: 0 } };
+    prismaMock.internalContact.findUnique.mockResolvedValue(linkedContact);
+    const email = `maria.oliveira@${EMAIL_DOMAIN}`;
+    prismaMock.internalContact.update.mockResolvedValue({ ...mockContact, email });
+    const response = await PUT(
+      new Request(`http://localhost/api/internal-contacts/${validId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validContactBody, email }),
+      }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+    expect(response.status).toBe(200);
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith({
+      where: { internalContactId: validId },
+      data: { username: 'maria.oliveira', resetToken: null, resetTokenExpiry: null },
+    });
+    expect(prismaMock.internalContact.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ email }) }),
+    );
+  });
+
+  it('updates the temporary password when the email changes before the first login', async () => {
+    const linkedContact = { ...mockContact, _count: { users: 1 } };
+    prismaMock.internalContact.findUnique.mockResolvedValue(linkedContact);
+    const email = `maria.oliveira@${EMAIL_DOMAIN}`;
+    prismaMock.internalContact.update.mockResolvedValue({ ...mockContact, email });
+    const response = await PUT(
+      new Request(`http://localhost/api/internal-contacts/${validId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validContactBody, email }),
+      }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+    expect(response.status).toBe(200);
+    const data = prismaMock.user.updateMany.mock.calls[0]?.[0]?.data;
+    expect(data).toMatchObject({
+      username: 'maria.oliveira',
+      passwordChangedAt: expect.any(Date),
+    });
+    expect(typeof data?.password).toBe('string');
+    expect(await bcrypt.compare('maria.oliveira', String(data?.password))).toBe(true);
+  });
+
+  it('prevents a supervisor from renaming their own linked login', async () => {
+    mockGetServerSession.mockResolvedValueOnce({
+      user: { role: 'Supervisor', internalContactId: validId },
+    });
+    prismaMock.internalContact.findUnique.mockResolvedValue(mockContact);
+    const response = await PUT(
+      new Request(`http://localhost/api/internal-contacts/${validId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validContactBody, email: `outro.usuario@${EMAIL_DOMAIN}` }),
+      }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+    expect(response.status).toBe(403);
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.internalContact.update).not.toHaveBeenCalled();
+  });
+
+  it.each(['email', 'phone'])('rejects an edit clearing the required %s', async (field) => {
+    const response = await PUT(
+      new Request(`http://localhost/api/internal-contacts/${validId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validContactBody, [field]: '' }),
+      }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.internalContact.update).not.toHaveBeenCalled();
   });
 
   it('returns 400 when updating to a UNIQUE role already held by another contact', async () => {
@@ -499,8 +684,22 @@ describe('DELETE /api/internal-contacts/[id]', () => {
     await DELETE(req, { params: Promise.resolve({ id: validId }) });
 
     expect(prismaMock.internalContact.delete).toHaveBeenCalledWith({
-      where: { id: validId },
+      where: { id: validId, users: { none: {} } },
     });
+  });
+
+  it('does not delete a contact with a linked account', async () => {
+    prismaMock.internalContact.delete.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Record not found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      }),
+    );
+    const req = new Request(`http://localhost/api/internal-contacts/${validId}`, {
+      method: 'DELETE',
+    });
+    const response = await DELETE(req, { params: Promise.resolve({ id: validId }) });
+    expect(response.status).toBe(409);
   });
 
   it('returns 400 when id does not match CUID pattern', async () => {

@@ -1,7 +1,10 @@
+import { Prisma } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+
 import { ApiUtils, requireAuthWithScope } from '@/lib/api-utils';
-import { migrateRole, UNIQUE_ROLES } from '@/lib/constants';
+import { canCreateTeamAccess, migrateRole, UNIQUE_ROLES } from '@/lib/constants';
 import prisma from '@/lib/prisma';
-import { internalContactSchema } from '@/lib/schemas';
+import { internalContactSchema, teamAccessEmailSchema } from '@/lib/schemas';
 
 /**
  * GET /api/internal-contacts/[id]
@@ -42,7 +45,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
 
     const validation = internalContactSchema.safeParse(body);
     if (!validation.success) {
-      return ApiUtils.error('Dados inválidos', validation.error.format(), 400);
+      return ApiUtils.error(validation.error.issues[0]?.message ?? 'Dados inválidos', null, 400);
     }
 
     const data = validation.data;
@@ -50,8 +53,24 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
       result.auth.scope === 'all' && data.role !== undefined ? migrateRole(data.role) : undefined;
 
     // Transaction para garantir atomicidade na validação de cargo único
-    const contact = await prisma.$transaction(
+    const updated = await prisma.$transaction(
       async (tx) => {
+        const linked = await tx.internalContact.findUnique({
+          where: { id: params.id, users: { some: {} } },
+          select: {
+            role: true,
+            email: true,
+            _count: { select: { users: { where: { mustChangePassword: true } } } },
+          },
+        });
+        if (
+          linked &&
+          role !== undefined &&
+          migrateRole(linked.role ?? '') !== role &&
+          !(canCreateTeamAccess(linked.role) && canCreateTeamAccess(role))
+        ) {
+          return { error: ApiUtils.error('Este integrante tem um acesso vinculado', null, 409) };
+        }
         if (role && UNIQUE_ROLES.includes(role)) {
           const existing = await tx.internalContact.findFirst({
             where: {
@@ -66,25 +85,79 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
           }
         }
 
-        return tx.internalContact.update({
-          where: { id: params.id },
-          data: {
-            name: ApiUtils.capitalizeName(data.name),
-            role: role === '' ? null : role,
-            phone: data.phone || null,
-            email: data.email || null,
-          },
-        });
+        let email: string | undefined = data.email;
+        if (linked && canCreateTeamAccess(linked.role)) {
+          if (email.toLowerCase() === linked.email?.trim().toLowerCase()) {
+            email = undefined;
+          } else {
+            if (result.auth.scope !== 'all') {
+              return {
+                error: ApiUtils.error(
+                  'Apenas o administrador pode alterar o e-mail de acesso',
+                  null,
+                  403,
+                ),
+              };
+            }
+            const accessEmail = teamAccessEmailSchema.safeParse(email);
+            if (!accessEmail.success) {
+              return {
+                error: ApiUtils.error(
+                  'Informe um e-mail corporativo válido para manter o acesso',
+                  null,
+                  400,
+                ),
+              };
+            }
+            email = accessEmail.data;
+            const username = email.split('@')[0];
+            const firstAccess = linked._count.users > 0;
+            await tx.user.updateMany({
+              where: { internalContactId: params.id },
+              data: {
+                username,
+                resetToken: null,
+                resetTokenExpiry: null,
+                ...(firstAccess && {
+                  password: await bcrypt.hash(username, 10),
+                  passwordChangedAt: new Date(),
+                }),
+              },
+            });
+          }
+        }
+
+        return {
+          contact: await tx.internalContact.update({
+            where: { id: params.id },
+            data: {
+              name: ApiUtils.capitalizeName(data.name),
+              role: role === '' ? null : role,
+              phone: data.phone,
+              email,
+            },
+          }),
+        };
       },
       { isolationLevel: 'Serializable' },
     );
-    return ApiUtils.success(contact);
+    if (updated.error) return updated.error;
+    return ApiUtils.success(updated.contact);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : '';
     if (msg.startsWith('UNIQUE_ROLE:')) {
       return ApiUtils.error(msg.replace('UNIQUE_ROLE:', ''), null, 400);
     }
-    return ApiUtils.error('Erro ao atualizar contato', error);
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        return ApiUtils.error('Já existe um acesso com esse e-mail', null, 409);
+      }
+      if (error.code === 'P2034') {
+        return ApiUtils.error('O cadastro mudou. Atualize a lista e tente novamente.', null, 409);
+      }
+    }
+    console.error('[Staff] Falha ao atualizar contato', error instanceof Error ? error.name : null);
+    return ApiUtils.error('Erro ao atualizar contato', null, 500);
   }
 }
 
@@ -100,11 +173,21 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
     if (!params.id || !/^c[a-z0-9]{24}$/.test(params.id)) {
       return ApiUtils.error('ID inválido', null, 400);
     }
-    await prisma.internalContact.delete({
-      where: { id: params.id },
-    });
+    // Sem o vínculo, um usuário existente teria o escopo administrativo legado.
+    await prisma.$transaction(
+      (tx) => tx.internalContact.delete({ where: { id: params.id, users: { none: {} } } }),
+      { isolationLevel: 'Serializable' },
+    );
     return ApiUtils.success({ success: true });
   } catch (error: unknown) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2025') {
+        return ApiUtils.error('Integrante não encontrado ou com acesso vinculado', null, 409);
+      }
+      if (error.code === 'P2034') {
+        return ApiUtils.error('O cadastro mudou. Atualize a lista e tente novamente.', null, 409);
+      }
+    }
     return ApiUtils.error('Erro ao excluir contato', error);
   }
 }

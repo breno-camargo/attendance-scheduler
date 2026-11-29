@@ -3,15 +3,14 @@ import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 
 import { audit } from './audit';
+import { EMAIL_DOMAIN } from './constants';
 import prisma from './prisma';
 import { checkAccountRateLimit, checkLoginRateLimit, resetAccountRateLimit } from './rate-limit';
 
 let lastSessionValidationErrorLog = 0;
 const SESSION_VALIDATION_ERROR_LOG_INTERVAL_MS = 60 * 1000;
 
-// Auth simples com credentials porque é sistema interno — não precisa de
-// OAuth/Google. Só quem tem login acessa, e por enquanto é só o admin.
-// Se precisar de mais usuários, a tabela User já tá pronta.
+// Os logins do sistema interno são cadastrados na tabela User.
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -69,7 +68,7 @@ export const authOptions: NextAuthOptions = {
         return {
           id: user.id,
           name: user.name,
-          email: `${user.username}@compasss.com.br`,
+          email: `${user.username}@${EMAIL_DOMAIN}`,
           role: user.internalContact?.role || null,
           internalContactId: user.internalContactId || null,
           mustChangePassword: user.mustChangePassword,
@@ -79,7 +78,7 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.role = (user as { role?: string }).role || null;
         token.internalContactId =
@@ -92,12 +91,6 @@ export const authOptions: NextAuthOptions = {
         token.sessionStartedAt = Date.now();
         token.sessionInvalidated = false;
       }
-      // Quando o frontend pede pra atualizar a sessão (após trocar senha)
-      if (trigger === 'update') {
-        token.mustChangePassword = false;
-        token.sessionStartedAt = Date.now();
-      }
-
       if (token.userId) {
         try {
           const currentUser = await prisma.user.findUnique({

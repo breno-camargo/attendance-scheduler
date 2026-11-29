@@ -30,12 +30,18 @@ vi.mock('@/lib/audit', () => ({ audit: (...args: any[]) => mockAudit(...args) })
 
 const mockCheckChangePasswordRateLimit = vi.fn();
 const mockCheckResetPasswordRateLimit = vi.fn();
+const mockSendResetPasswordEmail = vi.fn();
+vi.mock('@/lib/mail', () => ({
+  sendResetPasswordEmail: (...args: unknown[]) => mockSendResetPasswordEmail(...args),
+}));
 vi.mock('@/lib/rate-limit', () => ({
   checkChangePasswordRateLimit: (...args: any[]) => mockCheckChangePasswordRateLimit(...args),
   checkResetPasswordRateLimit: (...args: any[]) => mockCheckResetPasswordRateLimit(...args),
+  checkForgotPasswordRateLimit: vi.fn().mockResolvedValue(true),
 }));
 
 import { POST as changePassword } from '@/app/api/auth/change-password/route';
+import { POST as forgotPassword } from '@/app/api/auth/forgot-password/route';
 import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
 import prisma from '@/lib/prisma';
 
@@ -57,7 +63,27 @@ beforeEach(() => {
   mockCheckResetPasswordRateLimit.mockResolvedValue(true);
 });
 
+describe('POST /api/auth/forgot-password', () => {
+  it('does not send a reset email when the account username changed', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      active: true,
+    } as Awaited<ReturnType<typeof prisma.user.findUnique>>);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 0 });
+
+    const response = await forgotPassword(jsonRequest({ email: 'maria@compasss.com.br' }));
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-1', username: 'maria', active: true } }),
+    );
+    expect(mockSendResetPasswordEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST /api/auth/change-password', () => {
+  const account = { id: 'user-1', active: true, mustChangePassword: false };
+
   it('aplica rate limit por usuário autenticado', async () => {
     mockCheckChangePasswordRateLimit.mockResolvedValueOnce(false);
 
@@ -71,15 +97,17 @@ describe('POST /api/auth/change-password', () => {
   });
 
   it('exige senha atual', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(account as any);
     const response = await changePassword(jsonRequest({ newPassword: 'NovaSenha123' }));
 
     expect(response.status).toBe(400);
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(await response.json()).toMatchObject({ error: 'Informe a senha atual' });
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('bloqueia senha atual incorreta', async () => {
     const currentHash = await bcrypt.hash('SenhaAtual123', 4);
-    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', password: currentHash } as any);
+    prismaMock.user.findUnique.mockResolvedValue({ ...account, password: currentHash } as any);
 
     const response = await changePassword(
       jsonRequest({ currentPassword: 'Errada123', newPassword: 'NovaSenha123' }),
@@ -92,12 +120,12 @@ describe('POST /api/auth/change-password', () => {
       event: 'PASSWORD_CHANGE_FAILED',
       userId: 'user-1',
     });
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('bloqueia reutilização da senha atual', async () => {
     const currentHash = await bcrypt.hash('SenhaAtual123', 4);
-    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', password: currentHash } as any);
+    prismaMock.user.findUnique.mockResolvedValue({ ...account, password: currentHash } as any);
 
     const response = await changePassword(
       jsonRequest({ currentPassword: 'SenhaAtual123', newPassword: 'SenhaAtual123' }),
@@ -106,28 +134,72 @@ describe('POST /api/auth/change-password', () => {
     expect(response.status).toBe(400);
     const body = await response.json();
     expect(body.error).toBe('A nova senha deve ser diferente da senha atual');
-    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('altera senha quando a senha atual confere', async () => {
     const currentHash = await bcrypt.hash('SenhaAtual123', 4);
-    prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', password: currentHash } as any);
-    prismaMock.user.update.mockResolvedValue({} as any);
+    prismaMock.user.findUnique.mockResolvedValue({ ...account, password: currentHash } as any);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
 
     const response = await changePassword(
       jsonRequest({ currentPassword: 'SenhaAtual123', newPassword: 'NovaSenha123' }),
     );
 
     expect(response.status).toBe(200);
-    expect(prismaMock.user.update).toHaveBeenCalledWith(
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'user-1' },
+        where: { ...account, password: currentHash },
         data: expect.objectContaining({
           mustChangePassword: false,
           passwordChangedAt: expect.any(Date),
         }),
       }),
     );
+  });
+
+  it.each([1, 0])(
+    'processa a primeira troca apenas para a conta que ainda está pendente (%i)',
+    async (count) => {
+      mockGetServerSession.mockResolvedValueOnce({
+        user: { id: account.id, mustChangePassword: true },
+      });
+      const password = await bcrypt.hash('senha.temporaria', 4);
+      const pendingAccount = { ...account, password, mustChangePassword: true };
+      prismaMock.user.findUnique.mockResolvedValue(pendingAccount as any);
+      prismaMock.user.updateMany.mockResolvedValue({ count });
+
+      const response = await changePassword(jsonRequest({ newPassword: 'NovaSenha123' }));
+
+      expect(response.status).toBe(count === 1 ? 200 : 409);
+      expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: pendingAccount,
+          data: expect.objectContaining({ mustChangePassword: false }),
+        }),
+      );
+    },
+  );
+
+  it('exige senha atual quando o cadastro já concluiu a primeira troca', async () => {
+    mockGetServerSession.mockResolvedValueOnce({
+      user: { id: account.id, mustChangePassword: true },
+    });
+    prismaMock.user.findUnique.mockResolvedValue(account as any);
+
+    const response = await changePassword(jsonRequest({ newPassword: 'NovaSenha123' }));
+
+    expect(response.status).toBe(400);
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejeita a troca de senha com conteúdo fora do formato JSON', async () => {
+    const response = await changePassword(
+      jsonRequest({ newPassword: 'NovaSenha123' }, { 'Content-Type': 'text/plain' }),
+    );
+
+    expect(response.status).toBe(415);
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
   });
 });
 
