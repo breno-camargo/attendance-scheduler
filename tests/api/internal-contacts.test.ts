@@ -28,7 +28,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 import { POST as CREATE_ACCESS } from '@/app/api/internal-contacts/[id]/access/route';
 import { PUT, DELETE } from '@/app/api/internal-contacts/[id]/route';
 import { GET, POST } from '@/app/api/internal-contacts/route';
-import { EMAIL_DOMAIN, TECHNICAL_LEADER_ROLE } from '@/lib/constants';
+import { EMAIL_DOMAIN, ESCALATION_ROLES, TECHNICAL_LEADER_ROLE } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 
 const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>>;
@@ -180,7 +180,38 @@ describe('GET /api/internal-contacts', () => {
     expect(body).toHaveLength(1);
     expect(body[0].name).toBe('Maria Oliveira');
     expect(body[0].role).toBe('Supervisor');
+    expect(prismaMock.internalContact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: undefined,
+        include: { _count: { select: { users: true } } },
+      }),
+    );
   });
+
+  it.each(['Supervisor', TECHNICAL_LEADER_ROLE])(
+    'limits %s to their contact and the escalation contacts',
+    async (role) => {
+      mockGetServerSession.mockResolvedValueOnce({
+        user: { role, internalContactId: validId },
+      });
+      prismaMock.internalContact.findMany.mockResolvedValue([]);
+
+      const response = await GET(new Request('http://localhost/api/internal-contacts'));
+
+      expect(response.status).toBe(200);
+      expect(prismaMock.internalContact.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { id: validId },
+              { role: { in: [...ESCALATION_ROLES, 'Comercial Obras/Peças'], mode: 'insensitive' } },
+            ],
+          },
+          include: undefined,
+        }),
+      );
+    },
+  );
 
   it('returns an empty array when no contacts exist', async () => {
     prismaMock.internalContact.findMany.mockResolvedValue([]);

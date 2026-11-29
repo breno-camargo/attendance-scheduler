@@ -7,6 +7,14 @@ export const UNIQUE_ROLES: string[] = ['Gerente', 'Coordenador'];
 /** Cargos da seção de Manutenção */
 export const MAINT_ROLES: string[] = [TECHNICAL_LEADER_ROLE, 'Supervisor', 'Coordenador'];
 
+export const ESCALATION_ROLES = [
+  'Comercial Obras/Peça',
+  'Comercial Serviços',
+  'Gerente',
+  'Diretor',
+  'Outros',
+];
+
 /** Mapeamento de nomes legados → nome canônico */
 const LEGACY_ROLES: Record<string, string> = {
   'Lider de equipe': 'Técnico de Sistemas (Líder)',
