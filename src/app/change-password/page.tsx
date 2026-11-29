@@ -12,11 +12,12 @@ export default function ChangePasswordPage() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [phase, setPhase] = useState<'form' | 'saving' | 'saved'>('form');
+  const showForm = status === 'authenticated' && phase === 'form';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (status !== 'authenticated' || loading) return;
+    if (!showForm) return;
     setError('');
 
     if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
@@ -28,7 +29,7 @@ export default function ChangePasswordPage() {
       return;
     }
 
-    setLoading(true);
+    setPhase('saving');
     try {
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
@@ -42,24 +43,30 @@ export default function ChangePasswordPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Erro ao alterar senha.');
+        setPhase('form');
         return;
       }
-
-      const email = session?.user?.email;
-      const login = email
-        ? await signIn('credentials', { username: email, password, redirect: false })
-        : null;
-      if (!login?.ok || login.error) {
-        await signOut({ callbackUrl: '/login' });
-        return;
-      }
-      // O roteador pode ter guardado o redirecionamento da sessão temporária.
-      window.location.replace('/');
     } catch {
       setError('Falha de conexão. Tente novamente.');
-    } finally {
-      setLoading(false);
+      setPhase('form');
+      return;
     }
+
+    setPhase('saved');
+    const email = session?.user?.email;
+    const login = email
+      ? await signIn('credentials', { username: email, password, redirect: false }).catch(
+          () => null,
+        )
+      : null;
+    if (!login?.ok || login.error) {
+      await signOut({ redirect: false }).catch(() => null);
+      window.location.replace('/login');
+      return;
+    }
+
+    // O roteador pode ter guardado o redirecionamento da sessão temporária.
+    window.location.replace('/');
   };
 
   return (
@@ -103,89 +110,100 @@ export default function ChangePasswordPage() {
           }}
         />
 
-        <h2 style={{ textAlign: 'center', margin: '0 0 0.5rem', fontSize: '1.2rem' }}>
-          {firstAccess ? 'Defina sua nova senha' : 'Alterar Senha'}
-        </h2>
-        {firstAccess && (
-          <p
-            style={{
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-              fontSize: '0.9rem',
-              margin: '0 0 1.5rem',
-            }}
-          >
-            Este é seu primeiro acesso. Por segurança, escolha uma senha pessoal.
+        {showForm ? (
+          <>
+            <h2 style={{ textAlign: 'center', margin: '0 0 0.5rem', fontSize: '1.2rem' }}>
+              {firstAccess ? 'Defina sua nova senha' : 'Alterar Senha'}
+            </h2>
+            {firstAccess && (
+              <p
+                style={{
+                  textAlign: 'center',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.9rem',
+                  margin: '0 0 1.5rem',
+                }}
+              >
+                Este é seu primeiro acesso. Por segurança, escolha uma senha pessoal.
+              </p>
+            )}
+
+            <form
+              onSubmit={handleSubmit}
+              style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}
+            >
+              {!firstAccess && (
+                <div className="form-field">
+                  <label className="form-label" htmlFor="current-password">
+                    Senha Atual
+                  </label>
+                  <input
+                    id="current-password"
+                    className="form-input"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Digite sua senha atual"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+              <div className="form-field">
+                <label className="form-label" htmlFor="new-password">
+                  Nova Senha
+                </label>
+                <input
+                  id="new-password"
+                  className="form-input"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Mínimo 8 caracteres"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="confirm-password">
+                  Confirmar Nova Senha
+                </label>
+                <input
+                  id="confirm-password"
+                  className="form-input"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Repita a senha"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                />
+              </div>
+
+              {error && (
+                <p style={{ color: 'var(--danger, #f87171)', fontSize: '0.85rem', margin: 0 }}>
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn-primary"
+                style={{ marginTop: '0.5rem', padding: '0.9rem' }}
+              >
+                Salvar Senha
+              </button>
+            </form>
+          </>
+        ) : (
+          <p role="status" style={{ textAlign: 'center', margin: 0 }}>
+            {phase === 'saved'
+              ? 'Senha atualizada. Redirecionando...'
+              : phase === 'saving'
+                ? 'Salvando a senha...'
+                : 'Carregando sessão...'}
           </p>
         )}
-
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}
-        >
-          {status === 'authenticated' && !firstAccess && (
-            <div className="form-field">
-              <label className="form-label" htmlFor="current-password">
-                Senha Atual
-              </label>
-              <input
-                id="current-password"
-                className="form-input"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Digite sua senha atual"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </div>
-          )}
-          <div className="form-field">
-            <label className="form-label" htmlFor="new-password">
-              Nova Senha
-            </label>
-            <input
-              id="new-password"
-              className="form-input"
-              type="password"
-              autoComplete="new-password"
-              placeholder="Mínimo 8 caracteres"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-field">
-            <label className="form-label" htmlFor="confirm-password">
-              Confirmar Nova Senha
-            </label>
-            <input
-              id="confirm-password"
-              className="form-input"
-              type="password"
-              autoComplete="new-password"
-              placeholder="Repita a senha"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
-            />
-          </div>
-
-          {error && (
-            <p style={{ color: 'var(--danger, #f87171)', fontSize: '0.85rem', margin: 0 }}>
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{ marginTop: '0.5rem', padding: '0.9rem' }}
-            disabled={loading || status !== 'authenticated'}
-          >
-            {loading ? 'Salvando...' : 'Salvar Senha'}
-          </button>
-        </form>
       </div>
     </div>
   );
