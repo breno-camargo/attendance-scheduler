@@ -12,6 +12,7 @@ import { staffApi } from '@/lib/api-client';
 import {
   canCreateTeamAccess,
   EMAIL_DOMAIN,
+  ESCALATION_ROLES,
   MAINT_ROLES,
   migrateRole,
   TECHNICAL_LEADER_ROLE,
@@ -444,11 +445,11 @@ export default function StaffPage() {
               <option value={TECHNICAL_LEADER_ROLE}>{TECHNICAL_LEADER_ROLE}</option>
               <option value="Supervisor">Supervisor</option>
               <option value="Coordenador">Coordenador</option>
-              <option value="Comercial Obras/Peça">Comercial Obras/Peça</option>
-              <option value="Comercial Serviços">Comercial Serviços</option>
-              <option value="Gerente">Gerente</option>
-              <option value="Diretor">Diretor</option>
-              <option value="Outros">Outros</option>
+              {ESCALATION_ROLES.map((escalationRole) => (
+                <option key={escalationRole} value={escalationRole}>
+                  {escalationRole}
+                </option>
+              ))}
             </select>
           </div>
           <div className="form-field">

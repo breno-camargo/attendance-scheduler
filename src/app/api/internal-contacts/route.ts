@@ -1,5 +1,5 @@
 import { ApiUtils, getClientIp, parsePagination, requireAuthWithScope } from '@/lib/api-utils';
-import { migrateRole, UNIQUE_ROLES } from '@/lib/constants';
+import { ESCALATION_ROLES, migrateRole, UNIQUE_ROLES } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 import { checkApiRateLimit } from '@/lib/rate-limit';
 import { internalContactSchema } from '@/lib/schemas';
@@ -19,9 +19,21 @@ export async function GET(request: Request) {
 
   try {
     const { skip, take } = parsePagination(request.url);
+    const { auth } = result;
     const contacts = await prisma.internalContact.findMany({
+      where:
+        auth.scope === 'filtered'
+          ? {
+              OR: [
+                { id: auth.internalContactId },
+                {
+                  role: { in: [...ESCALATION_ROLES, 'Comercial Obras/Peças'], mode: 'insensitive' },
+                },
+              ],
+            }
+          : undefined,
       orderBy: { createdAt: 'desc' },
-      include: result.auth.scope === 'all' ? { _count: { select: { users: true } } } : undefined,
+      include: auth.scope === 'all' ? { _count: { select: { users: true } } } : undefined,
       skip,
       take,
     });
