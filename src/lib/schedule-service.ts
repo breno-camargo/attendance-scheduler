@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client';
+
 import { toDateKey } from './date-utils';
 import { getHolidaysForYear } from './holidays';
 import prisma from './prisma';
@@ -117,11 +119,16 @@ export function isGenerationError(
  *
  * Idempotente: só atualiza linhas que estão fora do número correto.
  */
-export async function renumberContractVisits(contractId: string, year: number): Promise<number> {
+export async function renumberContractVisits(
+  contractId: string,
+  year: number,
+  options?: { transaction: Prisma.TransactionClient; preserveCustomObservations: boolean },
+): Promise<number> {
+  const db = options?.transaction ?? prisma;
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const yearEnd = new Date(Date.UTC(year + 1, 0, 1));
 
-  const visits = await prisma.appointment.findMany({
+  const visits = await db.appointment.findMany({
     where: {
       contractId,
       type: 'VISITA_TECNICA',
@@ -137,14 +144,18 @@ export async function renumberContractVisits(contractId: string, year: number): 
       obs: `Visita ${(i + 1).toString().padStart(2, '0')}`,
       old: v.observation,
     }))
-    .filter((v) => v.obs !== v.old);
+    .filter(
+      (v) =>
+        v.obs !== v.old &&
+        (!options?.preserveCustomObservations || !v.old || /^Visita \d+$/i.test(v.old)),
+    );
 
   if (updates.length === 0) return 0;
 
-  await prisma.$transaction(
-    updates.map((v) =>
-      prisma.appointment.update({ where: { id: v.id }, data: { observation: v.obs } }),
-    ),
+  const writes = updates.map((v) =>
+    db.appointment.update({ where: { id: v.id }, data: { observation: v.obs } }),
   );
+  if (options?.transaction) await Promise.all(writes);
+  else await prisma.$transaction(writes);
   return updates.length;
 }

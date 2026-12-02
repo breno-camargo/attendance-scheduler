@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import AppointmentModal from '@/components/calendar/AppointmentModal';
 import CalendarGrid from '@/components/calendar/CalendarGrid';
@@ -11,6 +11,7 @@ import SchedulePreviewModal from '@/components/calendar/SchedulePreviewModal';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { useToast } from '@/components/ui/toast';
 import { professionalsApi, holidaysApi, clientsApi, scheduleApi } from '@/lib/api-client';
+import { toDateKey } from '@/lib/date-utils';
 import { parseSystemTypes } from '@/lib/formatting';
 import type { Appointment, Professional, Client, SchedulePreviewData } from '@/types';
 
@@ -38,6 +39,8 @@ export default function CalendarPage() {
   const [confirmModalEl, confirmAction] = useConfirm();
   const { showToast } = useToast();
   const [holidays, setHolidays] = useState<{ date: string; name: string }[]>([]);
+  const [movingAppointment, setMovingAppointment] = useState(false);
+  const moveInFlight = useRef(false);
 
   useEffect(() => {
     const saved = sessionStorage.getItem('calendar-year');
@@ -65,6 +68,10 @@ export default function CalendarPage() {
   }, [clients, appointments]);
 
   const scheduleKey = `${professionalId}:${year}`;
+  const activeScheduleKey = useRef(scheduleKey);
+  useEffect(() => {
+    activeScheduleKey.current = scheduleKey;
+  }, [scheduleKey]);
   const reports = useMemo(() => {
     if (loadedScheduleKey !== scheduleKey) return [];
 
@@ -118,7 +125,7 @@ export default function CalendarPage() {
         scheduleApi.listByYear(professionalId, year),
         fetchHolidays(),
       ]);
-      if (aptsRes.ok) {
+      if (aptsRes.ok && activeScheduleKey.current === scheduleKey) {
         const loadedAppointments = aptsRes.data ?? [];
         setAppointments(loadedAppointments);
         setLoadedScheduleKey(scheduleKey);
@@ -342,23 +349,71 @@ export default function CalendarPage() {
     }
   };
 
-  const handleMoveAppointment = async (appointmentId: string, newDate: string) => {
-    // Atualização otimista — move no state local antes da resposta do servidor
-    const prev = appointments;
-    setAppointments((apts) =>
-      apts.map((a) => (a.id === appointmentId ? { ...a, date: newDate } : a)),
-    );
+  const handleMoveAppointment = async (
+    appointmentId: string,
+    newDate: string,
+    targetId?: string,
+  ) => {
+    if (moveInFlight.current || loadedScheduleKey !== scheduleKey) return;
+    const source = appointments.find(({ id }) => id === appointmentId);
+    const target = targetId ? appointments.find(({ id }) => id === targetId) : undefined;
+    if (!source || (targetId && !target)) return;
+    const sourceDay = toDateKey(new Date(source.date));
+    if (sourceDay === newDate) return;
+
+    moveInFlight.current = true;
+    setMovingAppointment(true);
     try {
-      const res = await scheduleApi.update(appointmentId, { date: newDate });
+      const countOn = (day: string) =>
+        appointments.filter(({ date }) => toDateKey(new Date(date)) === day).length;
+      if (target && (countOn(sourceDay) > 1 || countOn(newDate) > 1)) {
+        const description = (appointment: Appointment, day: string) => {
+          const date = day.split('-').reverse().join('/');
+          return [appointment.client?.name, appointment.observation, date]
+            .filter(Boolean)
+            .join(' · ');
+        };
+        const confirmed = await confirmAction({
+          title: 'Trocar datas',
+          message: `Trocar ${description(source, sourceDay)} com ${description(target, newDate)}?`,
+          confirmLabel: 'Trocar',
+          variant: 'warning',
+        });
+        if (!confirmed || activeScheduleKey.current !== scheduleKey) return;
+      }
+
+      const res = target
+        ? await scheduleApi.swap({
+            firstId: source.id,
+            secondId: target.id,
+            firstDay: sourceDay,
+            secondDay: newDate,
+          })
+        : await scheduleApi.update(appointmentId, { date: newDate });
       if (res.ok) {
-        fetchAppointments(); // sincroniza renumeração
+        if (activeScheduleKey.current === scheduleKey) {
+          setAppointments((current) =>
+            current.map((appointment) => {
+              if (appointment.id === source.id)
+                return { ...appointment, date: target?.date ?? newDate };
+              if (appointment.id === target?.id) return { ...appointment, date: source.date };
+              return appointment;
+            }),
+          );
+          await fetchAppointments();
+        }
+        if (target) showToast('Datas das visitas trocadas');
       } else {
-        setAppointments(prev); // reverte em caso de erro
-        showToast(res.error || 'Erro ao mover visita', 'error');
+        showToast(
+          res.error || (target ? 'Erro ao trocar as datas' : 'Erro ao mover visita'),
+          'error',
+        );
       }
     } catch {
-      setAppointments(prev);
       showToast('Falha de conexão. Tente novamente.', 'error');
+    } finally {
+      moveInFlight.current = false;
+      setMovingAppointment(false);
     }
   };
 
@@ -551,7 +606,7 @@ export default function CalendarPage() {
           filterContractId={filterContractId}
           holidays={holidays}
           onDayClick={handleDayClick}
-          onMoveAppointment={handleMoveAppointment}
+          onMoveAppointment={movingAppointment ? undefined : handleMoveAppointment}
         />
       </div>
 
