@@ -1,3 +1,4 @@
+-- A NULL value keeps the same visit count every month and preserves existing contracts.
 ALTER TABLE public."Contract"
   ADD COLUMN IF NOT EXISTS "monthlyExtraVisitInJanuary" boolean;
 
