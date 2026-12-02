@@ -1,16 +1,52 @@
 'use client';
 
-import { useMemo, useState, useCallback } from 'react';
+import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 
+import { contractTextColor, fallbackVisitColor } from '@/lib/calendar-colors';
 import type { Appointment } from '@/types';
 
 interface CalendarGridProps {
   year: number;
   appointments: Appointment[];
+  contractColors: ReadonlyMap<string, string>;
   filterContractId: string | null;
   holidays: { date: string; name: string }[];
   onDayClick: (dateStr: string) => void;
   onMoveAppointment?: (appointmentId: string, newDate: string, targetId?: string) => void;
+  lastSwap?: {
+    firstDay: string;
+    secondDay: string;
+    firstColor?: string;
+    secondColor?: string;
+    confirmedAt: number;
+  };
+}
+
+const swapDuration = 550;
+const landingDuration = 450;
+
+function animateBetween(marker: HTMLElement, grid: DOMRect, from: DOMRect, to: DOMRect) {
+  const startX = from.left + from.width / 2 - grid.left;
+  const startY = from.top + from.height / 2 - grid.top;
+  const endX = to.left + to.width / 2 - grid.left;
+  const endY = to.top + to.height / 2 - grid.top;
+  const dx = endX - startX;
+  const dy = endY - startY;
+  const distance = Math.hypot(dx, dy);
+  const arc = distance ? Math.min(24, distance / 3) / distance : 0;
+
+  return marker.animate(
+    [
+      { transform: `translate(${startX}px, ${startY}px)`, opacity: 0.9 },
+      {
+        transform: `translate(${(startX + endX) / 2 - dy * arc}px, ${(startY + endY) / 2 + dx * arc}px)`,
+        opacity: 1,
+        offset: 0.5,
+      },
+      { transform: `translate(${endX}px, ${endY}px)`, opacity: 0.9 },
+    ],
+    { duration: swapDuration, easing: 'ease-in-out' },
+  );
 }
 
 const MONTHS = [
@@ -39,13 +75,64 @@ function getFirstDayOfMonth(year: number, m: number) {
 export default function CalendarGrid({
   year,
   appointments,
+  contractColors,
   filterContractId,
   holidays,
   onDayClick,
   onMoveAppointment,
+  lastSwap,
 }: CalendarGridProps) {
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
   const [dragFromDate, setDragFromDate] = useState<string | null>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const firstMarkerRef = useRef<HTMLSpanElement>(null);
+  const secondMarkerRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const calendar = calendarRef.current;
+    if (
+      !calendar ||
+      !lastSwap ||
+      performance.now() - lastSwap.confirmedAt > swapDuration + landingDuration
+    ) {
+      return;
+    }
+
+    const firstDay = calendar.querySelector<HTMLElement>(
+      `[data-calendar-day="${lastSwap.firstDay}"]`,
+    );
+    const secondDay = calendar.querySelector<HTMLElement>(
+      `[data-calendar-day="${lastSwap.secondDay}"]`,
+    );
+    if (!firstDay || !secondDay || !firstDay.animate) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animations = [firstDay, secondDay].map((cell) =>
+      cell.animate(
+        [
+          { outline: '2px solid var(--foreground)', outlineOffset: '2px' },
+          { outline: '2px solid var(--foreground)', outlineOffset: '2px', offset: 0.55 },
+          { outline: '2px solid transparent', outlineOffset: '2px' },
+        ],
+        {
+          duration: reducedMotion ? swapDuration + landingDuration : landingDuration,
+          delay: reducedMotion ? 0 : swapDuration - 40,
+        },
+      ),
+    );
+
+    if (!reducedMotion && firstMarkerRef.current && secondMarkerRef.current) {
+      const grid = calendar.getBoundingClientRect();
+      const from = firstDay.getBoundingClientRect();
+      const to = secondDay.getBoundingClientRect();
+      animations.push(
+        animateBetween(firstMarkerRef.current, grid, from, to),
+        animateBetween(secondMarkerRef.current, grid, to, from),
+      );
+    }
+
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [lastSwap]);
   // pre-computa maps pra não ficar fazendo find/filter em cada célula do calendário
   const appointmentsByDate = useMemo(() => {
     const map = new Map<string, Appointment[]>();
@@ -111,22 +198,14 @@ export default function CalendarGrid({
     finishDrag();
   };
 
-  const getColor = (apt: Appointment | undefined, dateStr: string) => {
-    if (!apt) {
-      if (isHoliday(dateStr)) return 'var(--cal-holiday)';
-      return 'rgba(255,255,255,0.02)';
-    }
-    if (apt.type === 'TESTE_SDAI') return 'var(--cal-test)';
-    if (apt.type === 'VISITA_TECNICA') return 'var(--cal-visit)';
-    return '';
-  };
-
   return (
     <div
+      ref={calendarRef}
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
         gap: '1.5rem',
+        position: 'relative',
       }}
     >
       {MONTHS.map((monthStr, m) => {
@@ -188,7 +267,23 @@ export default function CalendarGrid({
                 const dateStr = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const apt = getAppointment(dateStr);
                 const aptCount = getAppointmentCount(dateStr);
-                const color = getColor(apt, dateStr);
+                const holiday = isHoliday(dateStr);
+                const isSdai = apt?.type === 'TESTE_SDAI';
+                const contractColor = apt
+                  ? (contractColors.get(apt.contractId ?? '') ?? fallbackVisitColor)
+                  : undefined;
+                const cellColor = holiday
+                  ? 'var(--cal-holiday)'
+                  : isSdai
+                    ? 'var(--cal-test-fill)'
+                    : (contractColor ?? 'var(--surface-input)');
+                const textColor = holiday
+                  ? '#000'
+                  : isSdai
+                    ? '#fff'
+                    : contractColor
+                      ? contractTextColor(contractColor)
+                      : 'var(--text-muted)';
                 const isDimmed = !!filterContractId && !!apt && apt.contractId !== filterContractId;
 
                 const isDragTarget = dragOverDate === dateStr;
@@ -196,6 +291,7 @@ export default function CalendarGrid({
                 return (
                   <div
                     key={d}
+                    data-calendar-day={dateStr}
                     draggable={!!apt && !!onMoveAppointment}
                     onClick={() => onDayClick(dateStr)}
                     onDragStart={
@@ -210,12 +306,8 @@ export default function CalendarGrid({
                       textAlign: 'center',
                       fontSize: '0.85rem',
                       fontWeight: 'bold',
-                      background: isDragTarget ? 'rgba(16, 185, 129, 0.25)' : color,
-                      color: apt
-                        ? apt.type === 'TESTE_SDAI'
-                          ? '#000'
-                          : 'white'
-                        : 'var(--text-muted)',
+                      background: isDragTarget && !apt ? 'var(--primary-subtle)' : cellColor,
+                      color: textColor,
                       borderRadius: '6px',
                       cursor: apt ? 'grab' : 'pointer',
                       border: isDragTarget
@@ -224,10 +316,6 @@ export default function CalendarGrid({
                           ? 'none'
                           : '1px solid rgba(255,255,255,0.03)',
                       transition: 'var(--transition-fast)',
-                      boxShadow:
-                        apt && !isDimmed && apt.type === 'TESTE_SDAI'
-                          ? '0 0 15px var(--primary-glow)'
-                          : 'none',
                       opacity: isDimmed ? 0.3 : 1,
                       height: '42px',
                       display: 'flex',
@@ -254,16 +342,28 @@ export default function CalendarGrid({
                     }
                   >
                     {d}
-                    {apt && (
-                      <div
-                        style={{
-                          width: '4px',
-                          height: '4px',
-                          borderRadius: '50%',
-                          background: apt.type === 'TESTE_SDAI' ? '#000' : 'white',
-                          marginTop: '2px',
-                        }}
-                      />
+                    {isSdai ? (
+                      <>
+                        <span className="calendar-sdai-label">SDAI</span>
+                        <span
+                          className="calendar-sdai-contract"
+                          style={{ background: contractColor }}
+                          aria-hidden="true"
+                        />
+                      </>
+                    ) : (
+                      apt && (
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            width: '4px',
+                            height: '4px',
+                            borderRadius: '50%',
+                            background: holiday ? contractColor : textColor,
+                            marginTop: '2px',
+                          }}
+                        />
+                      )
                     )}
                     {aptCount > 1 && (
                       <span
@@ -274,7 +374,7 @@ export default function CalendarGrid({
                           fontSize: '0.55rem',
                           fontWeight: 900,
                           lineHeight: 1,
-                          color: apt?.type === 'TESTE_SDAI' ? '#000' : 'white',
+                          color: textColor,
                         }}
                       >
                         +{aptCount - 1}
@@ -287,6 +387,18 @@ export default function CalendarGrid({
           </div>
         );
       })}
+      <span
+        ref={firstMarkerRef}
+        className="calendar-swap-marker"
+        style={{ background: lastSwap?.firstColor }}
+        aria-hidden="true"
+      />
+      <span
+        ref={secondMarkerRef}
+        className="calendar-swap-marker"
+        style={{ background: lastSwap?.secondColor }}
+        aria-hidden="true"
+      />
     </div>
   );
 }

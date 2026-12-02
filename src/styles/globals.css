@@ -41,7 +41,8 @@
 
   /* Calendar semantic colors */
   --cal-holiday: #eab308;
-  --cal-test: #ea580c;
+  --cal-test: #ef4444;
+  --cal-test-fill: #b91c1c;
   --cal-visit: #22c55e;
   --cal-sunday: #f87171;
   --cal-saturday: #60a5fa;
@@ -85,7 +86,7 @@
 
   /* Calendar semantic colors — light */
   --cal-holiday: #ca8a04;
-  --cal-test: #c2410c;
+  --cal-test: #dc2626;
   --cal-visit: #16a34a;
   --cal-sunday: #dc2626;
   --cal-saturday: #2563eb;
@@ -1089,6 +1090,61 @@ select.form-input {
 
 [data-theme='light'] .glass-panel {
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.calendar-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.calendar-color-key {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 30%, transparent);
+}
+
+.calendar-sdai-label {
+  margin-top: 3px;
+  font-size: 0.55rem;
+  line-height: 1;
+}
+
+.calendar-sdai-contract {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+}
+
+.calendar-swap-marker {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 30;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--surface-solid);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 2px 8px var(--primary-glow);
+  pointer-events: none;
+  opacity: 0;
 }
 
 .itinerary-card {
