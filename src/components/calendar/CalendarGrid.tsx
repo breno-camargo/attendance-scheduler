@@ -10,7 +10,7 @@ interface CalendarGridProps {
   filterContractId: string | null;
   holidays: { date: string; name: string }[];
   onDayClick: (dateStr: string) => void;
-  onMoveAppointment?: (appointmentId: string, newDate: string) => void;
+  onMoveAppointment?: (appointmentId: string, newDate: string, targetId?: string) => void;
 }
 
 const MONTHS = [
@@ -45,6 +45,7 @@ export default function CalendarGrid({
   onMoveAppointment,
 }: CalendarGridProps) {
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
+  const [dragFromDate, setDragFromDate] = useState<string | null>(null);
   // pre-computa maps pra não ficar fazendo find/filter em cada célula do calendário
   const appointmentsByDate = useMemo(() => {
     const map = new Map<string, Appointment[]>();
@@ -76,33 +77,39 @@ export default function CalendarGrid({
 
   const isHoliday = (dateStr: string) => holidaySet.has(dateStr);
 
-  const handleDragStart = useCallback((e: React.DragEvent, apt: Appointment) => {
+  const handleDragStart = (e: React.DragEvent, apt: Appointment, dateStr: string) => {
     e.dataTransfer.setData('text/plain', apt.id);
     e.dataTransfer.effectAllowed = 'move';
-  }, []);
+    setDragFromDate(dateStr);
+  };
 
-  const handleDragOver = useCallback((e: React.DragEvent, dateStr: string, hasApt: boolean) => {
-    if (hasApt) return;
+  const canDrop = (dateStr: string) =>
+    Boolean(onMoveAppointment && dragFromDate && dragFromDate !== dateStr && !isHoliday(dateStr));
+
+  const handleDragOver = (e: React.DragEvent, dateStr: string) => {
+    if (!canDrop(dateStr)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     setDragOverDate(dateStr);
-  }, []);
+  };
 
   const handleDragLeave = useCallback(() => {
     setDragOverDate(null);
   }, []);
 
-  const handleDrop = useCallback(
-    (e: React.DragEvent, dateStr: string) => {
-      e.preventDefault();
-      setDragOverDate(null);
+  const finishDrag = () => {
+    setDragFromDate(null);
+    setDragOverDate(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, dateStr: string, target?: Appointment) => {
+    e.preventDefault();
+    if (canDrop(dateStr)) {
       const aptId = e.dataTransfer.getData('text/plain');
-      if (aptId && onMoveAppointment) {
-        onMoveAppointment(aptId, dateStr);
-      }
-    },
-    [onMoveAppointment],
-  );
+      if (aptId) onMoveAppointment?.(aptId, dateStr, target?.id);
+    }
+    finishDrag();
+  };
 
   const getColor = (apt: Appointment | undefined, dateStr: string) => {
     if (!apt) {
@@ -184,17 +191,20 @@ export default function CalendarGrid({
                 const color = getColor(apt, dateStr);
                 const isDimmed = !!filterContractId && !!apt && apt.contractId !== filterContractId;
 
-                const isDragTarget = !apt && dragOverDate === dateStr;
+                const isDragTarget = dragOverDate === dateStr;
 
                 return (
                   <div
                     key={d}
-                    draggable={!!apt}
+                    draggable={!!apt && !!onMoveAppointment}
                     onClick={() => onDayClick(dateStr)}
-                    onDragStart={apt ? (e) => handleDragStart(e, apt) : undefined}
-                    onDragOver={(e) => handleDragOver(e, dateStr, !!apt)}
+                    onDragStart={
+                      apt && onMoveAppointment ? (e) => handleDragStart(e, apt, dateStr) : undefined
+                    }
+                    onDragEnd={finishDrag}
+                    onDragOver={(e) => handleDragOver(e, dateStr)}
                     onDragLeave={handleDragLeave}
-                    onDrop={(e) => handleDrop(e, dateStr)}
+                    onDrop={(e) => handleDrop(e, dateStr, apt)}
                     style={{
                       padding: '8px 0',
                       textAlign: 'center',

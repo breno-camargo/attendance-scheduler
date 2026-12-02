@@ -301,6 +301,11 @@ export const scheduleApi = {
     withInvalidation(() => post<Appointment>('/api/schedule', data), ['schedule', 'stats']),
   update: (id: string, data: Record<string, unknown>) =>
     withInvalidation(() => patch<Appointment>(`/api/schedule/${id}`, data), ['schedule', 'stats']),
+  swap: (data: { firstId: string; secondId: string; firstDay: string; secondDay: string }) =>
+    withInvalidation(
+      () => post<{ success: true }>('/api/schedule/swap', data),
+      ['schedule', 'stats'],
+    ),
   delete: (id: string) => withInvalidation(() => del(`/api/schedule/${id}`), ['schedule', 'stats']),
   clearYear: (professionalId: string, year: number) =>
     withInvalidation(

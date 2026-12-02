@@ -121,6 +121,17 @@ export const appointmentSchema = z.object({
 });
 
 // Esquema para Atualização Parcial de Agendamento
+export const appointmentSwapSchema = z
+  .object({
+    firstId: cuidSchema,
+    secondId: cuidSchema,
+    firstDay: z.iso.date(),
+    secondDay: z.iso.date(),
+  })
+  .refine(
+    ({ firstId, secondId, firstDay, secondDay }) => firstId !== secondId && firstDay !== secondDay,
+  );
+
 export const appointmentPatchSchema = z.object({
   type: z.enum(['VISITA_TECNICA', 'TESTE_SDAI']).optional(),
   observation: z.string().max(500).optional(),

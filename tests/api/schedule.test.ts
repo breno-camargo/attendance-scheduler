@@ -26,6 +26,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 
 import { DELETE, PATCH } from '@/app/api/schedule/[id]/route';
 import { POST } from '@/app/api/schedule/route';
+import { POST as SWAP } from '@/app/api/schedule/swap/route';
 import prisma from '@/lib/prisma';
 
 const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>>;
@@ -72,6 +73,83 @@ const filteredUser = {
     internalContactId: 'contact-1',
   },
 };
+
+describe('POST /api/schedule/swap', () => {
+  const otherId = 'cbbbbbbbbbbbbbbbbbbbbbbbb';
+  const first = { ...mockAppointment, date: new Date('2027-01-20T10:00:00Z') };
+  const second = { ...mockAppointment, id: otherId, date: new Date('2027-01-22T14:00:00Z') };
+  const swapRequest = (fields = {}) =>
+    new Request('http://localhost/api/schedule/swap', {
+      method: 'POST',
+      body: JSON.stringify({
+        firstId: validId,
+        secondId: otherId,
+        firstDay: '2027-01-20',
+        secondDay: '2027-01-22',
+        ...fields,
+      }),
+    });
+
+  beforeEach(() => {
+    prismaMock.$transaction.mockImplementation(
+      (callback: (tx: typeof prismaMock) => Promise<unknown>) => callback(prismaMock),
+    );
+    prismaMock.appointment.findMany.mockResolvedValue([first, second] as any);
+    prismaMock.holiday.findFirst.mockResolvedValue(null);
+  });
+
+  it('swaps the two slots in one transaction', async () => {
+    const response = await SWAP(swapRequest());
+    expect(response.status).toBe(200);
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'Serializable',
+    });
+    expect(prismaMock.appointment.update.mock.calls).toEqual([
+      [{ where: { id: first.id }, data: { date: second.date } }],
+      [{ where: { id: second.id }, data: { date: first.date } }],
+    ]);
+  });
+
+  it('keeps custom observations and renumbers automatic labels', async () => {
+    const contractId = 'contract-1';
+    prismaMock.appointment.findMany
+      .mockResolvedValueOnce([
+        { ...first, contractId },
+        { ...second, contractId },
+      ] as any)
+      .mockResolvedValueOnce([
+        { id: otherId, observation: 'Levar peças' },
+        { id: validId, observation: 'Visita 01' },
+      ] as any);
+    expect((await SWAP(swapRequest())).status).toBe(200);
+    expect(prismaMock.appointment.update.mock.calls.slice(2)).toEqual([
+      [{ where: { id: validId }, data: { observation: 'Visita 02' } }],
+    ]);
+  });
+
+  it('checks the responsible scope and requires both visits', async () => {
+    mockGetServerSession.mockResolvedValueOnce(filteredUser);
+    prismaMock.appointment.findMany.mockResolvedValue([first] as any);
+    expect((await SWAP(swapRequest())).status).toBe(404);
+    expect(prismaMock.appointment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: [validId, otherId] }, professional: { supervisorId: 'contact-1' } },
+      }),
+    );
+    expect(prismaMock.appointment.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a retry after the originally displayed dates have changed', async () => {
+    expect((await SWAP(swapRequest({ firstDay: '2027-01-19' }))).status).toBe(409);
+    expect(prismaMock.appointment.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a swap when either destination has a custom holiday', async () => {
+    prismaMock.holiday.findFirst.mockResolvedValue({ id: 'holiday-1' } as any);
+    expect((await SWAP(swapRequest())).status).toBe(400);
+    expect(prismaMock.appointment.update).not.toHaveBeenCalled();
+  });
+});
 
 // ---------------------------------------------------------------------------
 // POST /api/schedule
