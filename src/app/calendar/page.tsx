@@ -11,6 +11,7 @@ import SchedulePreviewModal from '@/components/calendar/SchedulePreviewModal';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { useToast } from '@/components/ui/toast';
 import { professionalsApi, holidaysApi, clientsApi, scheduleApi } from '@/lib/api-client';
+import { contractColorMap, fallbackVisitColor } from '@/lib/calendar-colors';
 import { toDateKey } from '@/lib/date-utils';
 import { parseSystemTypes } from '@/lib/formatting';
 import type { Appointment, Professional, Client, SchedulePreviewData } from '@/types';
@@ -40,6 +41,14 @@ export default function CalendarPage() {
   const { showToast } = useToast();
   const [holidays, setHolidays] = useState<{ date: string; name: string }[]>([]);
   const [movingAppointment, setMovingAppointment] = useState(false);
+  const [lastSwap, setLastSwap] = useState<{
+    scheduleKey: string;
+    firstDay: string;
+    secondDay: string;
+    firstColor?: string;
+    secondColor?: string;
+    confirmedAt: number;
+  } | null>(null);
   const moveInFlight = useRef(false);
 
   useEffect(() => {
@@ -64,8 +73,23 @@ export default function CalendarPage() {
   // Only show clients that appear in the current professional's appointments
   const linkedClients = useMemo(() => {
     const contractIds = new Set(appointments.map((a) => a.contractId));
-    return clients.filter((c) => c.contracts?.some((ct) => contractIds.has(ct.id)));
+    return clients.flatMap((client) => {
+      const contracts = (client.contracts ?? []).filter(({ id }) => contractIds.has(id));
+      return contracts.length ? [{ ...client, contracts }] : [];
+    });
   }, [clients, appointments]);
+
+  const contractColors = useMemo(() => {
+    const ids = clients.flatMap((client) =>
+      (client.contracts ?? [])
+        .filter((contract) => contract.professionalId === professionalId)
+        .map(({ id }) => id),
+    );
+    for (const appointment of appointments) {
+      if (appointment.contractId) ids.push(appointment.contractId);
+    }
+    return contractColorMap(ids);
+  }, [appointments, clients, professionalId]);
 
   const scheduleKey = `${professionalId}:${year}`;
   const activeScheduleKey = useRef(scheduleKey);
@@ -75,7 +99,10 @@ export default function CalendarPage() {
   const reports = useMemo(() => {
     if (loadedScheduleKey !== scheduleKey) return [];
 
-    const reportsByContract = new Map<string, { href: string; label: string }>();
+    const reportsByContract = new Map<
+      string,
+      { contractId: string; clientName: string; href: string; label: string }
+    >();
     for (const appointment of appointments) {
       const id = appointment.contractId;
       if (!id || reportsByContract.has(id)) continue;
@@ -86,6 +113,8 @@ export default function CalendarPage() {
       );
       const clientName = appointment.client?.name || client?.name || 'Relatório de contrato';
       reportsByContract.set(id, {
+        contractId: id,
+        clientName,
         href: `/reports/contract/${id}?year=${year}`,
         label: systems.length ? `${clientName} (${systems.join(', ')})` : clientName,
       });
@@ -400,6 +429,16 @@ export default function CalendarPage() {
               return appointment;
             }),
           );
+          if (target) {
+            setLastSwap({
+              scheduleKey,
+              firstDay: sourceDay,
+              secondDay: newDate,
+              firstColor: source.contractId ? contractColors.get(source.contractId) : undefined,
+              secondColor: target.contractId ? contractColors.get(target.contractId) : undefined,
+              confirmedAt: performance.now(),
+            });
+          }
           await fetchAppointments();
         }
         if (target) showToast('Datas das visitas trocadas');
@@ -600,18 +639,50 @@ export default function CalendarPage() {
           setReportsOpen={setReportsOpen}
         />
 
+        <div className="calendar-legend" role="group" aria-label="Legenda do calendário">
+          <span>
+            <i
+              aria-hidden="true"
+              className="calendar-color-key"
+              style={{ background: 'var(--cal-holiday)' }}
+            />{' '}
+            Feriado
+          </span>
+          <span>
+            <i
+              aria-hidden="true"
+              className="calendar-color-key"
+              style={{ background: 'var(--cal-test-fill)' }}
+            />{' '}
+            Teste SDAI
+          </span>
+          {reports.map(({ contractId, clientName }) => (
+            <span key={contractId}>
+              <i
+                aria-hidden="true"
+                className="calendar-color-key"
+                style={{ background: contractColors.get(contractId) ?? fallbackVisitColor }}
+              />
+              {clientName}
+            </span>
+          ))}
+        </div>
+
         <CalendarGrid
           year={year}
           appointments={appointments}
+          contractColors={contractColors}
           filterContractId={filterContractId}
           holidays={holidays}
           onDayClick={handleDayClick}
+          lastSwap={lastSwap?.scheduleKey === scheduleKey ? lastSwap : undefined}
           onMoveAppointment={movingAppointment ? undefined : handleMoveAppointment}
         />
       </div>
 
       <ItineraryPanel
         appointments={appointments}
+        contractColors={contractColors}
         filterContractId={filterContractId}
         setFilterContractId={setFilterContractId}
         linkedClients={linkedClients}

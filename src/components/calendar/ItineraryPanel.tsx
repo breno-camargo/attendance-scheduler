@@ -1,9 +1,11 @@
 'use client';
 
+import { contractTextColor, fallbackVisitColor } from '@/lib/calendar-colors';
 import type { Appointment, Client } from '@/types';
 
 interface ItineraryPanelProps {
   appointments: Appointment[];
+  contractColors: ReadonlyMap<string, string>;
   filterContractId: string | null;
   setFilterContractId: (id: string | null) => void;
   linkedClients: Client[];
@@ -12,6 +14,7 @@ interface ItineraryPanelProps {
 
 export default function ItineraryPanel({
   appointments,
+  contractColors,
   filterContractId,
   setFilterContractId,
   linkedClients,
@@ -57,7 +60,7 @@ export default function ItineraryPanel({
             letterSpacing: '1px',
           }}
         >
-          Filtro Rápido por Ativo:
+          Contratos
         </label>
         <div
           style={{
@@ -69,6 +72,7 @@ export default function ItineraryPanel({
         >
           <button
             onClick={() => setFilterContractId(null)}
+            aria-pressed={filterContractId === null}
             style={{
               padding: '8px 16px',
               borderRadius: '30px',
@@ -83,28 +87,41 @@ export default function ItineraryPanel({
           >
             VISÃO GERAL
           </button>
-          {linkedClients.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setFilterContractId(c.contracts?.[0]?.id ?? null)}
-              style={{
-                padding: '8px 16px',
-                borderRadius: '30px',
-                border: '1px solid var(--border)',
-                background:
-                  filterContractId === c.contracts?.[0]?.id
-                    ? 'var(--primary)'
-                    : 'rgba(255,255,255,0.02)',
-                color: filterContractId === c.contracts?.[0]?.id ? '#000' : 'var(--text-muted)',
-                fontSize: '0.8rem',
-                fontWeight: '800',
-                cursor: 'pointer',
-                transition: 'var(--transition-fast)',
-              }}
-            >
-              {c.name}
-            </button>
-          ))}
+          {linkedClients.flatMap((client) =>
+            (client.contracts ?? []).map(({ id }) => {
+              const color = contractColors.get(id) ?? fallbackVisitColor;
+              const textColor = contractTextColor(color);
+              const selected = filterContractId === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setFilterContractId(id)}
+                  aria-pressed={selected}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    padding: '8px 16px',
+                    borderRadius: '30px',
+                    border: `1px solid ${selected ? color : 'var(--border)'}`,
+                    background: selected ? color : 'var(--surface-input)',
+                    color: selected ? textColor : 'var(--text-muted)',
+                    fontSize: '0.8rem',
+                    fontWeight: '800',
+                    cursor: 'pointer',
+                    transition: 'var(--transition-fast)',
+                  }}
+                >
+                  <span
+                    className="calendar-color-key"
+                    style={{ background: selected ? textColor : color }}
+                    aria-hidden="true"
+                  />
+                  {client.name}
+                </button>
+              );
+            }),
+          )}
         </div>
       </div>
 
@@ -205,7 +222,10 @@ export default function ItineraryPanel({
                         width: '8px',
                         height: '8px',
                         borderRadius: '50%',
-                        background: accentColor,
+                        background:
+                          a.type === 'TESTE_SDAI'
+                            ? accentColor
+                            : (contractColors.get(a.contractId ?? '') ?? fallbackVisitColor),
                       }}
                     ></span>
                     <span
