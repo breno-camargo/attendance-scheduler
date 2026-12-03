@@ -240,4 +240,21 @@ test.describe('Contract report page', () => {
     );
     expect(criticalErrors).toHaveLength(0);
   });
+
+  test('uses the contract and year as the suggested PDF name when printing', async ({ page }) => {
+    const contractId = await getFirstContractId(page);
+    if (!contractId) {
+      test.skip();
+      return;
+    }
+
+    await page.addInitScript(() => {
+      window.print = () => {};
+    });
+    await page.goto(`/reports/contract/${contractId}?year=2027`);
+    const clientName = (await page.locator('.contract-name-badge').textContent())?.trim();
+    expect(clientName).toBeTruthy();
+    await page.getByRole('button', { name: 'Imprimir relatório' }).click();
+    await expect(page).toHaveTitle(`Agenda de Atendimento Técnico 2027 - ${clientName}`);
+  });
 });

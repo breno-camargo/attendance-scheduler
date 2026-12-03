@@ -1,9 +1,23 @@
 'use client';
 
-export default function PrintTrigger() {
+import { useEffect } from 'react';
+
+export default function PrintTrigger({ title }: { title: string }) {
+  useEffect(() => {
+    document.title = title;
+    const updatePrintTitle = () => {
+      document.title = title;
+    };
+    window.addEventListener('beforeprint', updatePrintTitle);
+    return () => window.removeEventListener('beforeprint', updatePrintTitle);
+  }, [title]);
+
   return (
     <button
-      onClick={() => window.print()}
+      onClick={() => {
+        document.title = title;
+        window.print();
+      }}
       style={{
         position: 'fixed',
         bottom: '2rem',
