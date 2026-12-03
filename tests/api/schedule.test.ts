@@ -155,6 +155,27 @@ describe('POST /api/schedule/swap', () => {
 // POST /api/schedule
 // ---------------------------------------------------------------------------
 describe('POST /api/schedule', () => {
+  it('blocks manual scheduling on a custom holiday and returns its name', async () => {
+    prismaMock.holiday.findFirst.mockResolvedValue({ name: 'Feriado municipal' } as any);
+    const request = new Request('http://localhost/api/schedule', {
+      method: 'POST',
+      body: JSON.stringify(validScheduleBody),
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain('Feriado municipal');
+    expect(prismaMock.holiday.findFirst).toHaveBeenCalledWith({
+      where: {
+        fixed: false,
+        date: { gte: new Date('2024-06-15'), lt: new Date('2024-06-16') },
+      },
+      select: { name: true },
+    });
+    expect(prismaMock.appointment.create).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when unauthenticated', async () => {
     mockGetServerSession.mockResolvedValueOnce(null);
 
@@ -697,6 +718,23 @@ describe('DELETE /api/schedule/[id]', () => {
 // PATCH /api/schedule/[id]
 // ---------------------------------------------------------------------------
 describe('PATCH /api/schedule/[id]', () => {
+  it.each([
+    { date: '2027-01-01', name: 'Confraternização Universal', custom: false },
+    { date: '2027-01-20', name: 'Feriado municipal', custom: true },
+  ])('blocks moving a visit to $name', async ({ date, name, custom }) => {
+    if (custom) prismaMock.holiday.findFirst.mockResolvedValue({ name } as any);
+    const request = new Request(`http://localhost/api/schedule/${validId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ date }),
+    });
+
+    const response = await PATCH(request, { params: Promise.resolve({ id: validId }) });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain(name);
+    expect(prismaMock.appointment.update).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when unauthenticated', async () => {
     mockGetServerSession.mockResolvedValueOnce(null);
 

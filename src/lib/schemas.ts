@@ -62,10 +62,13 @@ function validateMonthlyAlternation(data: z.output<typeof clientFields>, ctx: z.
   }
 }
 
-export const clientSchema = clientFields.superRefine(validateMonthlyAlternation);
+export const clientSchema = clientFields
+  .extend({ professionalId: cuidSchema })
+  .superRefine(validateMonthlyAlternation);
 
 export const updateClientSchema = clientFields
   .extend({
+    professionalId: cuidSchema,
     phone: clientFields.shape.phone.refine(
       (phone) => !phone?.includes('*'),
       'Informe o telefone completo',

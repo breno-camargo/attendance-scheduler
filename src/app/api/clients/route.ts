@@ -86,6 +86,19 @@ export async function POST(request: Request) {
     const scopeError = await requireProfessionalInScope(auth, data.professionalId);
     if (scopeError) return scopeError;
 
+    const professional = await prisma.professional.findUnique({
+      where: { id: data.professionalId },
+      select: { supervisorId: true },
+    });
+    if (!professional) return ApiUtils.error('Técnico não encontrado', null, 404);
+    if (!professional.supervisorId) {
+      return ApiUtils.error(
+        'Vincule o técnico a um supervisor antes de cadastrar o contrato',
+        null,
+        400,
+      );
+    }
+
     const client = await prisma.client.create({
       data: {
         name: ApiUtils.capitalizeName(data.name),
@@ -97,7 +110,7 @@ export async function POST(request: Request) {
             targetMonths: data.targetMonths || null,
             systemTypes: data.systemTypes || null,
             preferredDays: data.preferredDays || null,
-            professionalId: data.professionalId || null,
+            professionalId: data.professionalId,
           },
         },
       },

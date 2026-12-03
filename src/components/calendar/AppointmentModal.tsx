@@ -9,6 +9,7 @@ interface AppointmentModalProps {
   appointment: Appointment;
   newDate: string;
   setNewDate: (date: string) => void;
+  holidayName?: string;
   onToggleType: () => void;
   onUpdateDate: () => Promise<string | null>;
   onDelete: () => void;
@@ -19,6 +20,7 @@ export default function AppointmentModal({
   appointment,
   newDate,
   setNewDate,
+  holidayName,
   onToggleType,
   onUpdateDate,
   onDelete,
@@ -119,7 +121,10 @@ export default function AppointmentModal({
               id="reschedule-date"
               type="date"
               value={newDate}
-              onChange={(e) => setNewDate(e.target.value)}
+              onChange={(e) => {
+                setError(null);
+                setNewDate(e.target.value);
+              }}
               style={{
                 width: '100%',
                 padding: '0.8rem',
@@ -142,12 +147,13 @@ export default function AppointmentModal({
                 padding: '0.8rem',
                 width: '100%',
               }}
-              disabled={!newDate}
+              disabled={!newDate || !!holidayName}
             >
               🚀 Mover Visita
             </button>
-            {error && (
+            {(holidayName || error) && (
               <p
+                role="status"
                 style={{
                   margin: 0,
                   padding: '0.6rem 0.8rem',
@@ -159,7 +165,7 @@ export default function AppointmentModal({
                   fontWeight: 600,
                 }}
               >
-                {error}
+                {holidayName ? `${holidayName} · Agendamento bloqueado` : error}
               </p>
             )}
           </div>

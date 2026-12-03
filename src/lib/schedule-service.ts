@@ -34,6 +34,22 @@ export interface ScheduleGenerationResult {
   algorithmWarnings: ScheduleAlgorithmWarning[];
 }
 
+export async function findScheduleHoliday(date: Date) {
+  const day = toDateKey(date);
+  const fixedHoliday = getHolidaysForYear(date.getUTCFullYear()).find(
+    (holiday) => holiday.date === day,
+  );
+  if (fixedHoliday) return fixedHoliday;
+
+  const start = new Date(day);
+  const end = new Date(day);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return prisma.holiday.findFirst({
+    where: { fixed: false, date: { gte: start, lt: end } },
+    select: { name: true },
+  });
+}
+
 // Carrega profissional + feriados e roda o algoritmo. Não faz I/O de escrita —
 // quem precisa persistir envolve o resultado em transação (ver /api/schedule/generate).
 // Preview e generate compartilham esse núcleo pra não divergir.

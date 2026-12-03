@@ -857,6 +857,21 @@ li.client-card:hover {
   height: min(90vh, 760px);
 }
 
+.calendar-holiday-dialog {
+  margin: auto;
+  max-width: min(420px, calc(100% - 2rem));
+  color: var(--foreground);
+}
+
+.calendar-holiday-dialog:not([open]) {
+  display: none;
+}
+
+.calendar-holiday-dialog::backdrop {
+  background: var(--modal-bg);
+  backdrop-filter: blur(8px);
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;

@@ -1,8 +1,7 @@
 import { ApiUtils, requireAuthWithScope, requireProfessionalInScope } from '@/lib/api-utils';
 import { writeAuditLog } from '@/lib/audit-log';
-import { getHolidaysForYear } from '@/lib/holidays';
 import prisma from '@/lib/prisma';
-import { renumberContractVisits } from '@/lib/schedule-service';
+import { findScheduleHoliday, renumberContractVisits } from '@/lib/schedule-service';
 import { appointmentPatchSchema } from '@/lib/schemas';
 
 /**
@@ -81,14 +80,10 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
     const { type, observation, date } = validation.data;
 
-    // Bloqueia mover para feriado
     if (date) {
-      const newDate = new Date(date);
-      const year = newDate.getUTCFullYear();
-      const dateKey = newDate.toISOString().split('T')[0];
-      const holidayKeys = new Set(getHolidaysForYear(year).map((h) => h.date));
-      if (holidayKeys.has(dateKey)) {
-        return ApiUtils.error('Não é possível mover para um feriado', null, 400);
+      const holiday = await findScheduleHoliday(new Date(date));
+      if (holiday) {
+        return ApiUtils.error(`${holiday.name} · Agendamento bloqueado`, null, 400);
       }
     }
 

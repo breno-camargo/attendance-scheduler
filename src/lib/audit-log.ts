@@ -9,6 +9,7 @@ export type AuditAction =
   | 'APPOINTMENT_UPDATED'
   | 'APPOINTMENTS_SWAPPED'
   | 'TEAM_ACCESS_CREATED'
+  | 'TEAM_ACCESS_DELETED'
   | 'SCHEDULE_CLEARED';
 
 export type AuditEntityType = 'CLIENT' | 'PROFESSIONAL' | 'APPOINTMENT' | 'SCHEDULE' | 'USER';

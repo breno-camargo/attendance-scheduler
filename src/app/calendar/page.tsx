@@ -14,6 +14,7 @@ import { professionalsApi, holidaysApi, clientsApi, scheduleApi } from '@/lib/ap
 import { contractColorMap, fallbackVisitColor } from '@/lib/calendar-colors';
 import { toDateKey } from '@/lib/date-utils';
 import { parseSystemTypes } from '@/lib/formatting';
+import { getHolidaysForYear } from '@/lib/holidays';
 import type { Appointment, Professional, Client, SchedulePreviewData } from '@/types';
 
 export default function CalendarPage() {
@@ -39,7 +40,11 @@ export default function CalendarPage() {
   const [existingYears, setExistingYears] = useState<number[]>([]);
   const [confirmModalEl, confirmAction] = useConfirm();
   const { showToast } = useToast();
-  const [holidays, setHolidays] = useState<{ date: string; name: string }[]>([]);
+  const [customHolidays, setCustomHolidays] = useState<{ date: string; name: string }[]>([]);
+  const [selectedHoliday, setSelectedHoliday] = useState<{ date: string; name: string } | null>(
+    null,
+  );
+  const holidayDialog = useRef<HTMLDialogElement>(null);
   const [movingAppointment, setMovingAppointment] = useState(false);
   const [lastSwap, setLastSwap] = useState<{
     scheduleKey: string;
@@ -142,18 +147,32 @@ export default function CalendarPage() {
     init();
   }, []);
 
-  const fetchHolidays = useCallback(async () => {
-    const { data } = await holidaysApi.list(year);
-    if (data) setHolidays(data);
-  }, [year]);
+  useEffect(() => {
+    if (!yearInitialized) return;
+    let active = true;
+    void holidaysApi.list(year).then(({ data }) => {
+      if (active && data) setCustomHolidays(data.filter(({ fixed }) => !fixed));
+    });
+    return () => {
+      active = false;
+    };
+  }, [year, yearInitialized]);
+
+  const holidays = useMemo(() => {
+    const names = new Map(getHolidaysForYear(year).map(({ date, name }) => [date, name]));
+    for (const { date, name } of customHolidays) {
+      const day = toDateKey(new Date(date));
+      if (!day.startsWith(`${year}-`)) continue;
+      const existing = names.get(day);
+      names.set(day, existing && existing !== name ? `${existing} · ${name}` : name);
+    }
+    return names;
+  }, [customHolidays, year]);
 
   const fetchAppointments = useCallback(async () => {
     if (!professionalId || !yearInitialized) return;
     try {
-      const [aptsRes] = await Promise.all([
-        scheduleApi.listByYear(professionalId, year),
-        fetchHolidays(),
-      ]);
+      const aptsRes = await scheduleApi.listByYear(professionalId, year);
       if (aptsRes.ok && activeScheduleKey.current === scheduleKey) {
         const loadedAppointments = aptsRes.data ?? [];
         setAppointments(loadedAppointments);
@@ -163,7 +182,7 @@ export default function CalendarPage() {
     } catch {
       showToast('Erro ao carregar agendamentos', 'error');
     }
-  }, [professionalId, year, yearInitialized, scheduleKey, fetchHolidays, showToast]);
+  }, [professionalId, year, yearInitialized, scheduleKey, showToast]);
 
   // Consulta os anos que o técnico tem agenda. Usado na primeira carga, ao trocar
   // de técnico e após operações destrutivas (clear/generate) pra manter o aviso
@@ -191,7 +210,6 @@ export default function CalendarPage() {
     refreshExistingYears(professionalId, { syncYearFromExisting: true });
   }, [professionalId, refreshExistingYears]);
 
-  // fetchHolidays já é chamado dentro de fetchAppointments via Promise.all
   // clients são carregados no init junto com professionals
   useEffect(() => {
     fetchAppointments();
@@ -199,12 +217,17 @@ export default function CalendarPage() {
 
   // Lock body scroll when any modal is open
   useEffect(() => {
-    const anyOpen = isManualModalOpen || !!selectedApt || !!preview || reportsOpen;
+    const anyOpen =
+      isManualModalOpen || !!selectedApt || !!selectedHoliday || !!preview || reportsOpen;
     document.body.style.overflow = anyOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isManualModalOpen, selectedApt, preview, reportsOpen]);
+  }, [isManualModalOpen, selectedApt, selectedHoliday, preview, reportsOpen]);
+
+  useEffect(() => {
+    if (selectedHoliday && !holidayDialog.current?.open) holidayDialog.current?.showModal();
+  }, [selectedHoliday]);
 
   // Fluxo: preview → modal com resumo/aviso → confirmar → generate.
   // O modal de preview é o único ponto de confirmação; mostra o impacto antes
@@ -470,6 +493,27 @@ export default function CalendarPage() {
     >
       {confirmModalEl}
 
+      {selectedHoliday && (
+        <dialog
+          ref={holidayDialog}
+          className="glass-panel modal-panel calendar-holiday-dialog"
+          aria-labelledby="calendar-holiday-title"
+          aria-describedby="calendar-holiday-description"
+          onClose={() => setSelectedHoliday(null)}
+        >
+          <div className="modal-header">
+            <h2 id="calendar-holiday-title">{selectedHoliday.name}</h2>
+          </div>
+          <div className="modal-body" id="calendar-holiday-description">
+            <p>{selectedHoliday.date.split('-').reverse().join('/')}</p>
+            <p>Agendamento de visitas bloqueado neste feriado.</p>
+          </div>
+          <form method="dialog" className="modal-footer">
+            <button className="btn-secondary">Fechar</button>
+          </form>
+        </dialog>
+      )}
+
       <SchedulePreviewModal
         isOpen={!!preview}
         preview={preview}
@@ -500,6 +544,11 @@ export default function CalendarPage() {
           appointment={selectedApt}
           newDate={newDate}
           setNewDate={setNewDate}
+          holidayName={
+            holidays.get(newDate) ??
+            getHolidaysForYear(Number(newDate.slice(0, 4))).find(({ date }) => date === newDate)
+              ?.name
+          }
           onToggleType={handleToggleType}
           onUpdateDate={handleUpdateDate}
           onDelete={handleDeleteApt}
@@ -675,6 +724,7 @@ export default function CalendarPage() {
           filterContractId={filterContractId}
           holidays={holidays}
           onDayClick={handleDayClick}
+          onHolidayClick={(date, name) => setSelectedHoliday({ date, name })}
           lastSwap={lastSwap?.scheduleKey === scheduleKey ? lastSwap : undefined}
           onMoveAppointment={movingAppointment ? undefined : handleMoveAppointment}
         />

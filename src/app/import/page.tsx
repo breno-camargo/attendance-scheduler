@@ -4,12 +4,47 @@ import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { GlassCard } from '@/components/ui/glass-card';
+import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
+
+interface ImportPreview {
+  rows: Record<string, string>[];
+  errors: string[];
+  warnings: string[];
+  rowStatuses: { status: 'ready' | 'existing' | 'duplicate' | 'error'; message: string }[];
+  summary: {
+    contracts: number;
+    clients: number;
+    technicians: number;
+    existing: number;
+    duplicates: number;
+    errors: number;
+  };
+  supervisors: string[];
+  technicians: string[];
+  clients: string[];
+}
+
+const systemOptions = ['SDAI', 'CFTV', 'SAP', 'SCA', 'SAI'];
+const dayOptions = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+const frequencyOptions = ['Mensal', 'Bimestral', 'Trimestral', 'Semestral', 'Anual'];
 
 export default function ImportPage() {
   const { showToast } = useToast();
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [previewRows, setPreviewRows] = useState<Record<string, string>[] | null>(null);
+  const [analysis, setAnalysis] = useState<ImportPreview | null>(null);
+  const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+  const [previewErrors, setPreviewErrors] = useState<string[]>([]);
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([]);
+  const [supervisors, setSupervisors] = useState<string[]>([]);
+  const [technicians, setTechnicians] = useState<string[]>([]);
+  const [clients, setClients] = useState<string[]>([]);
+  const [newClientRows, setNewClientRows] = useState<Set<number>>(new Set());
+  const [newTechnicianRows, setNewTechnicianRows] = useState<Set<number>>(new Set());
+  const [bulkSupervisor, setBulkSupervisor] = useState('');
+  const [bulkTechnician, setBulkTechnician] = useState('');
   const [importResult, setImportResult] = useState<{
     created: number;
     skipped: number;
@@ -65,8 +100,20 @@ export default function ImportPage() {
         'João Silva',
         '(11) 97777-0000',
         'joao.silva',
+        'Gabriel Domingos',
       ],
-      ['Shopping Center Norte', '(11) 98888-0000', 'SDAI', 1, 'Mensal', '', 'João Silva', '', ''],
+      [
+        'Shopping Center Norte',
+        '(11) 98888-0000',
+        'SDAI',
+        1,
+        'Mensal',
+        '',
+        'João Silva',
+        '',
+        '',
+        'Gabriel Domingos',
+      ],
       [
         'Condomínio Alphaville',
         '',
@@ -77,6 +124,7 @@ export default function ImportPage() {
         'Maria Santos',
         '(11) 96666-0000',
         'maria.santos',
+        'Victor Lopes',
       ],
     ];
 
@@ -115,14 +163,6 @@ export default function ImportPage() {
         errorTitle: 'Dias',
         error: 'Selecione da lista ou digite (separe com vírgula)',
       };
-
-      // Escopo (supervisor)
-      ws.getCell(`J${r}`).dataValidation = {
-        type: 'list',
-        allowBlank: true,
-        formulae: ['"Victor Lopes,Gabriel Domingos"'],
-        showErrorMessage: true,
-      };
     }
 
     // Gera e baixa
@@ -157,6 +197,23 @@ export default function ImportPage() {
           return;
         }
 
+        if (data.preview) {
+          setPreviewRows(data.rows);
+          setAnalysis(data);
+          const firstError = data.rowStatuses.findIndex(
+            (row: { status: string }) => row.status === 'error',
+          );
+          setReviewIndex(firstError < 0 ? data.rows.length : firstError);
+          setPreviewErrors(data.errors);
+          setPreviewWarnings(data.warnings);
+          setSupervisors(data.supervisors);
+          setTechnicians(data.technicians);
+          setClients(data.clients);
+          setNewTechnicianRows(new Set());
+          setNewClientRows(new Set());
+          setImportResult(null);
+          return;
+        }
         setImportResult({
           created: data.created,
           skipped: data.skipped,
@@ -172,6 +229,81 @@ export default function ImportPage() {
     },
     [showToast],
   );
+
+  const confirmImport = async () => {
+    if (!previewRows || !analysis || analysis.errors.length) return;
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('rows', JSON.stringify(previewRows));
+      const response = await fetch('/api/import', { method: 'POST', body: formData });
+      const data = await response.json();
+      if (!response.ok) {
+        setPreviewErrors(Array.isArray(data.details) ? data.details : [data.error]);
+        setAnalysis(null);
+        return;
+      }
+      setPreviewRows(null);
+      setAnalysis(null);
+      setReviewIndex(null);
+      setPreviewErrors([]);
+      setPreviewWarnings([]);
+      setImportResult(data);
+    } catch {
+      showToast('Falha de conexão. Tente novamente.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const editRow = (index: number, key: string, value: string) => {
+    setPreviewRows(
+      (current) =>
+        current?.map((row, rowIndex) => (rowIndex === index ? { ...row, [key]: value } : row)) ??
+        null,
+    );
+    setPreviewErrors([]);
+    setAnalysis(null);
+  };
+
+  const refreshAnalysis = async (): Promise<ImportPreview | null> => {
+    if (!previewRows) return null;
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append('rows', JSON.stringify(previewRows));
+      formData.append('preview', 'true');
+      const response = await fetch('/api/import', { method: 'POST', body: formData });
+      const data = await response.json();
+      if (!response.ok) {
+        setPreviewErrors(Array.isArray(data.details) ? data.details : [data.error]);
+        return null;
+      }
+      setAnalysis(data);
+      setPreviewErrors(data.errors);
+      setPreviewWarnings(data.warnings);
+      setSupervisors(data.supervisors);
+      setTechnicians(data.technicians);
+      setClients(data.clients);
+      return data;
+    } catch {
+      showToast('Falha ao analisar a planilha.', 'error');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const advanceReview = async () => {
+    if (reviewIndex === null || !previewRows) return;
+    const current = await refreshAnalysis();
+    if (!current) return;
+    if (current.rowStatuses[reviewIndex]?.status === 'error') return;
+    const nextError = current.rowStatuses.findIndex(
+      (row, index) => index > reviewIndex && row.status === 'error',
+    );
+    setReviewIndex(nextError < 0 ? previewRows.length : nextError);
+  };
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -248,7 +380,7 @@ export default function ImportPage() {
           </li>
           <li>Preencha com os dados dos seus contratos</li>
           <li>Arraste o arquivo ou clique pra fazer upload</li>
-          <li>O sistema cria clientes, técnicos e contratos automaticamente</li>
+          <li>Revise e corrija as linhas antes de confirmar a importação</li>
         </ol>
 
         <div
@@ -264,8 +396,8 @@ export default function ImportPage() {
         >
           <strong style={{ color: 'var(--foreground)' }}>Colunas da planilha:</strong> Cliente,
           Telefone, Sistemas (SDAI, CFTV, SCA...), Visitas/Mês, Frequência (Mensal, Trimestral...),
-          Dias Preferidos (Seg, Ter...), Técnico, Telefone Técnico, Email Técnico, Escopo (Victor
-          Lopes ou Gabriel Domingos)
+          Dias Preferidos (Seg, Ter...), Técnico, Telefone Técnico, Email Técnico, Escopo (nome do
+          responsável direto cadastrado)
         </div>
       </GlassCard>
 
@@ -292,7 +424,7 @@ export default function ImportPage() {
           <input
             id="file-input"
             type="file"
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx"
             onChange={handleFileChange}
             style={{ display: 'none' }}
           />
@@ -305,14 +437,431 @@ export default function ImportPage() {
               marginBottom: '0.5rem',
             }}
           >
-            {loading ? 'Importando...' : 'Arraste a planilha aqui'}
+            {loading ? 'Analisando...' : 'Arraste a planilha aqui'}
           </p>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-            ou clique para selecionar o arquivo (.xlsx, .xls, .csv)
+            ou clique para selecionar o arquivo (.xlsx)
           </p>
         </div>
       </GlassCard>
 
+      <Modal
+        isOpen={previewRows !== null && reviewIndex !== null}
+        onClose={() => {
+          setPreviewRows(null);
+          setAnalysis(null);
+          setReviewIndex(null);
+        }}
+        title={
+          previewRows && reviewIndex !== null && reviewIndex < previewRows.length
+            ? `Contrato ${reviewIndex + 1} de ${previewRows.length}`
+            : 'Resumo da importação'
+        }
+        maxWidth="620px"
+        footer={
+          previewRows &&
+          reviewIndex !== null && (
+            <>
+              <button
+                className="btn-secondary"
+                disabled={loading || reviewIndex === 0}
+                onClick={() => setReviewIndex(Math.max(0, reviewIndex - 1))}
+              >
+                Voltar
+              </button>
+              {reviewIndex < previewRows.length ? (
+                <button className="btn-primary" disabled={loading} onClick={advanceReview}>
+                  {loading ? 'Analisando...' : 'Próximo contrato'}
+                </button>
+              ) : (
+                <button
+                  className="btn-primary"
+                  disabled={loading || !analysis || analysis.errors.length > 0}
+                  onClick={confirmImport}
+                >
+                  {loading ? 'Importando...' : 'Confirmar importação'}
+                </button>
+              )}
+            </>
+          )
+        }
+      >
+        {previewRows && reviewIndex !== null && reviewIndex < previewRows.length ? (
+          <>
+            <p style={{ color: 'var(--text-muted)' }}>Linha {reviewIndex + 2} da planilha</p>
+            {analysis?.rowStatuses[reviewIndex] && (
+              <p
+                role="status"
+                style={{
+                  color:
+                    analysis.rowStatuses[reviewIndex].status === 'error'
+                      ? 'var(--danger)'
+                      : 'var(--primary)',
+                }}
+              >
+                {analysis.rowStatuses[reviewIndex].message}
+              </p>
+            )}
+            {previewErrors
+              .filter((error) => error.startsWith(`Linha ${reviewIndex + 2}:`))
+              .map((error) => (
+                <p key={error} role="alert" style={{ color: 'var(--danger)' }}>
+                  {error}
+                </p>
+              ))}
+            {(
+              [
+                'Cliente',
+                'Técnico',
+                'Escopo',
+                'Sistemas',
+                'Visitas/Mês',
+                'Frequência',
+                'Dias Preferidos',
+                'Telefone',
+                'Telefone Técnico',
+                'Email Técnico',
+              ] as const
+            ).map((key) => {
+              const row = previewRows[reviewIndex];
+              return (
+                <div key={key} className="form-field" style={{ marginBottom: '0.75rem' }}>
+                  <span>{key === 'Escopo' ? 'Responsável direto' : key}</span>
+                  {key === 'Cliente' ? (
+                    <>
+                      <select
+                        className="form-input"
+                        aria-label="Cliente"
+                        value={
+                          newClientRows.has(reviewIndex) ||
+                          (row.Cliente &&
+                            !clients.some(
+                              (name) => name.toLowerCase() === row.Cliente.trim().toLowerCase(),
+                            ))
+                            ? '__new__'
+                            : row.Cliente || ''
+                        }
+                        onChange={(event) => {
+                          if (event.target.value === '__new__') {
+                            setNewClientRows((current) => new Set(current).add(reviewIndex));
+                            editRow(reviewIndex, key, '');
+                          } else {
+                            setNewClientRows((current) => {
+                              const next = new Set(current);
+                              next.delete(reviewIndex);
+                              return next;
+                            });
+                            editRow(reviewIndex, key, event.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">Selecione o cliente</option>
+                        {clients.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                        <option value="__new__">Novo cliente</option>
+                      </select>
+                      {(newClientRows.has(reviewIndex) ||
+                        (row.Cliente &&
+                          !clients.some(
+                            (name) => name.toLowerCase() === row.Cliente.trim().toLowerCase(),
+                          ))) && (
+                        <input
+                          className="form-input"
+                          aria-label="Nome do novo cliente"
+                          placeholder="Nome do novo cliente"
+                          value={row.Cliente || ''}
+                          onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                        />
+                      )}
+                    </>
+                  ) : key === 'Técnico' ? (
+                    <>
+                      <select
+                        className="form-input"
+                        aria-label="Técnico"
+                        value={
+                          newTechnicianRows.has(reviewIndex) ||
+                          (row.Técnico &&
+                            !technicians.some(
+                              (name) => name.toLowerCase() === row.Técnico.trim().toLowerCase(),
+                            ))
+                            ? '__new__'
+                            : row.Técnico || ''
+                        }
+                        onChange={(event) => {
+                          if (event.target.value === '__new__') {
+                            setNewTechnicianRows((current) => new Set(current).add(reviewIndex));
+                            editRow(reviewIndex, key, '');
+                          } else {
+                            setNewTechnicianRows((current) => {
+                              const next = new Set(current);
+                              next.delete(reviewIndex);
+                              return next;
+                            });
+                            editRow(reviewIndex, key, event.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">Selecione o técnico</option>
+                        {technicians.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                        <option value="__new__">Novo técnico</option>
+                      </select>
+                      {(newTechnicianRows.has(reviewIndex) ||
+                        (row.Técnico &&
+                          !technicians.some(
+                            (name) => name.toLowerCase() === row.Técnico.trim().toLowerCase(),
+                          ))) && (
+                        <input
+                          className="form-input"
+                          aria-label="Nome do novo técnico"
+                          placeholder="Nome completo do novo técnico"
+                          value={row.Técnico || ''}
+                          onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                        />
+                      )}
+                    </>
+                  ) : key === 'Escopo' ? (
+                    <select
+                      className="form-input"
+                      value={row.Escopo || ''}
+                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                    >
+                      <option value="">Selecione o responsável direto</option>
+                      {row.Escopo &&
+                        !supervisors.some(
+                          (name) => name.toLowerCase() === row.Escopo.toLowerCase(),
+                        ) && <option value={row.Escopo}>{row.Escopo} — não cadastrado</option>}
+                      {supervisors.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : key === 'Sistemas' ? (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        {systemOptions.map((system) => {
+                          const selected = (row.Sistemas || '')
+                            .split(',')
+                            .map((value) => value.trim().toUpperCase());
+                          return (
+                            <label key={system}>
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(system)}
+                                onChange={(event) => {
+                                  const next = event.target.checked
+                                    ? [...selected, system]
+                                    : selected.filter((value) => value !== system);
+                                  editRow(
+                                    reviewIndex,
+                                    key,
+                                    [...new Set(next.filter(Boolean))].join(','),
+                                  );
+                                }}
+                              />{' '}
+                              {system}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <input
+                        className="form-input"
+                        aria-label="Outros sistemas"
+                        placeholder="Outros sistemas, separados por vírgula"
+                        value={(row.Sistemas || '')
+                          .split(',')
+                          .map((value) => value.trim())
+                          .filter((value) => value && !systemOptions.includes(value.toUpperCase()))
+                          .join(',')}
+                        onChange={(event) => {
+                          const standard = (row.Sistemas || '')
+                            .split(',')
+                            .map((value) => value.trim())
+                            .filter((value) => systemOptions.includes(value.toUpperCase()));
+                          editRow(
+                            reviewIndex,
+                            key,
+                            [...standard, event.target.value].filter(Boolean).join(','),
+                          );
+                        }}
+                      />
+                    </>
+                  ) : key === 'Frequência' ? (
+                    <select
+                      className="form-input"
+                      value={
+                        frequencyOptions.find(
+                          (option) =>
+                            option.toLowerCase() ===
+                            (row.Frequência || row.Frequencia || 'Mensal').toLowerCase(),
+                        ) || ''
+                      }
+                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                    >
+                      <option value="">Selecione a frequência</option>
+                      {frequencyOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : key === 'Visitas/Mês' ? (
+                    <select
+                      className="form-input"
+                      value={row['Visitas/Mês'] || row.Visitas || '2'}
+                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                    >
+                      {Array.from({ length: 30 }, (_, index) => String(index + 1)).map((count) => (
+                        <option key={count} value={count}>
+                          {count}
+                        </option>
+                      ))}
+                    </select>
+                  ) : key === 'Dias Preferidos' ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                      {dayOptions.map((day) => {
+                        const selected = (row['Dias Preferidos'] || row.Dias || '')
+                          .split(/[,;]/)
+                          .map((value) => value.trim());
+                        return (
+                          <label key={day}>
+                            <input
+                              type="checkbox"
+                              checked={selected.some(
+                                (value) => value.toLowerCase() === day.toLowerCase(),
+                              )}
+                              onChange={(event) =>
+                                editRow(
+                                  reviewIndex,
+                                  key,
+                                  (event.target.checked
+                                    ? [...selected, day]
+                                    : selected.filter(
+                                        (value) => value.toLowerCase() !== day.toLowerCase(),
+                                      )
+                                  )
+                                    .filter(Boolean)
+                                    .join(','),
+                                )
+                              }
+                            />{' '}
+                            {day}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <input
+                      className="form-input"
+                      value={row[key] ?? ''}
+                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          <>
+            {analysis && (
+              <p role="status">
+                {analysis.summary.contracts} contratos, {analysis.summary.clients} clientes e{' '}
+                {analysis.summary.technicians} técnicos para criar. {analysis.summary.existing} já
+                cadastrados e {analysis.summary.duplicates} repetidos na planilha.
+              </p>
+            )}
+            {analysis && analysis.errors.length > 0 && (
+              <button
+                className="btn-secondary"
+                onClick={() =>
+                  setReviewIndex(analysis.rowStatuses.findIndex(({ status }) => status === 'error'))
+                }
+              >
+                Revisar pendências
+              </button>
+            )}
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', margin: '1rem 0' }}>
+              <select
+                className="form-input"
+                aria-label="Responsável para linhas vazias"
+                value={bulkSupervisor}
+                onChange={(event) => setBulkSupervisor(event.target.value)}
+              >
+                <option value="">Responsável para linhas vazias</option>
+                {supervisors.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="form-input"
+                aria-label="Técnico para linhas vazias"
+                value={bulkTechnician}
+                onChange={(event) => setBulkTechnician(event.target.value)}
+              >
+                <option value="">Técnico para linhas vazias</option>
+                {technicians.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="btn-secondary"
+                disabled={!bulkSupervisor && !bulkTechnician}
+                onClick={() => {
+                  setPreviewRows(
+                    (current) =>
+                      current?.map((row) => ({
+                        ...row,
+                        Escopo: row.Escopo || bulkSupervisor,
+                        Técnico: row.Técnico || bulkTechnician,
+                      })) ?? null,
+                  );
+                  setAnalysis(null);
+                }}
+              >
+                Preencher campos vazios
+              </button>
+            </div>
+            {previewWarnings.length > 0 && (
+              <details>
+                <summary>{previewWarnings.length} avisos sobre dados opcionais</summary>
+                {previewWarnings.map((warning, index) => (
+                  <p key={index}>{warning}</p>
+                ))}
+              </details>
+            )}
+            {previewErrors.length > 0 && (
+              <div role="alert" style={{ color: 'var(--danger)' }}>
+                {previewErrors.map((error, index) => (
+                  <p key={index}>{error}</p>
+                ))}
+              </div>
+            )}
+            {!analysis && (
+              <button
+                className="btn-secondary"
+                disabled={loading}
+                onClick={() => {
+                  void refreshAnalysis();
+                }}
+              >
+                Atualizar análise
+              </button>
+            )}
+          </>
+        )}
+      </Modal>
       {/* Modal de resultado */}
       {importResult &&
         typeof document !== 'undefined' &&

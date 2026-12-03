@@ -5,6 +5,7 @@ import {
   professionalScopeWhere,
   requireAuthWithScope,
 } from '@/lib/api-utils';
+import { canCreateTeamAccess } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 import { checkApiRateLimit } from '@/lib/rate-limit';
 import { professionalSchema } from '@/lib/schemas';
@@ -60,6 +61,10 @@ export async function POST(request: Request) {
     }
 
     const { name, email, phone, supervisorId, contractIds } = validation.data;
+    const responsibleId = auth.scope === 'filtered' ? auth.internalContactId : supervisorId;
+    if (!responsibleId) {
+      return ApiUtils.error('Selecione um responsável direto para o técnico', null, 400);
+    }
     if (auth.scope === 'filtered') {
       if (supervisorId !== undefined && supervisorId !== auth.internalContactId) {
         return ApiUtils.error(
@@ -77,11 +82,19 @@ export async function POST(request: Request) {
       }
     }
 
+    const responsible = await prisma.internalContact.findUnique({
+      where: { id: responsibleId },
+      select: { role: true },
+    });
+    if (!responsible || !canCreateTeamAccess(responsible.role)) {
+      return ApiUtils.error('Responsável direto inválido', null, 400);
+    }
+
     const data = {
       name: ApiUtils.capitalizeName(name),
       email,
       phone: phone || null,
-      supervisorId: auth.scope === 'filtered' ? auth.internalContactId : supervisorId || null,
+      supervisorId: responsibleId,
     };
     const professional = contractIds?.length
       ? await prisma.$transaction(async (tx) => {

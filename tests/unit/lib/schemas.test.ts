@@ -17,6 +17,7 @@ import {
 describe('clientSchema', () => {
   const validMinimal = {
     name: 'Edificio Teste',
+    professionalId: 'cabcdefghijklmnopqrstuvwx',
     frequency: 'MONTHLY' as const,
     visitsPerMonth: 2,
   };

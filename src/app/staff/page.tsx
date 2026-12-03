@@ -63,6 +63,7 @@ function StaffItem({
   onDelete,
   canEdit,
   onCreateAccess,
+  onDeleteAccess,
 }: {
   s: StaffMember;
   index: number;
@@ -70,6 +71,7 @@ function StaffItem({
   onDelete?: (s: StaffMember) => void;
   canEdit: boolean;
   onCreateAccess?: (s: StaffMember) => void;
+  onDeleteAccess?: (s: StaffMember) => void;
 }) {
   const hasAccess = (s._count?.users ?? 0) > 0;
   const initials = s.name
@@ -203,6 +205,15 @@ function StaffItem({
                 Criar acesso
               </button>
             )}
+            {onDeleteAccess && hasAccess && (
+              <button
+                type="button"
+                onClick={() => onDeleteAccess(s)}
+                className="btn-icon btn-icon-red"
+              >
+                Remover acesso
+              </button>
+            )}
             <button onClick={() => onEdit(s)} className="btn-icon btn-icon-orange">
               <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
             </button>
@@ -228,6 +239,7 @@ export default function StaffPage() {
     Boolean(session?.user) &&
     (!session?.user?.internalContactId ||
       (session?.user?.role || '').toLowerCase().includes('coordenador'));
+  const isMaster = session?.user?.email?.split('@')[0]?.toLowerCase() === 'breno.camargo';
   const myContactId = session?.user?.internalContactId;
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
@@ -352,6 +364,23 @@ export default function StaffPage() {
     const res = await staffApi.getById(member.id);
     if (res.data) setAccessContact(res.data);
     else showToast(res.error || 'Erro ao carregar integrante', 'error');
+  };
+
+  const handleDeleteAccess = async (member: StaffMember) => {
+    const ok = await confirm({
+      title: 'Remover acesso',
+      message: `Remover o login de ${member.name}? O cadastro e os vínculos da equipe serão mantidos.`,
+    });
+    if (!ok) return;
+    const res = await staffApi.deleteAccess(member.id);
+    if (res.ok) {
+      setStaff((current) =>
+        current.map((s) => (s.id === member.id ? { ...s, _count: { users: 0 } } : s)),
+      );
+      showToast('Acesso removido com sucesso');
+    } else {
+      showToast(res.error || 'Erro ao remover acesso', 'error');
+    }
   };
 
   const maintGroup = staff
@@ -488,7 +517,7 @@ export default function StaffPage() {
         </form>
       </Modal>
 
-      {accessContact && isAdmin && (
+      {accessContact && isMaster && (
         <CreateAccessModal
           contact={accessContact}
           onClose={() => setAccessContact(null)}
@@ -517,11 +546,16 @@ export default function StaffPage() {
                   s={s}
                   index={i}
                   onEdit={handleEdit}
-                  onDelete={isAdmin && s.id !== myContactId ? handleDelete : undefined}
+                  onDelete={
+                    isAdmin && s.id !== myContactId && (isMaster || !(s._count?.users ?? 0))
+                      ? handleDelete
+                      : undefined
+                  }
                   canEdit={isAdmin || s.id === myContactId}
                   onCreateAccess={
-                    isAdmin && canCreateTeamAccess(s.role) ? openAccessForm : undefined
+                    isMaster && canCreateTeamAccess(s.role) ? openAccessForm : undefined
                   }
+                  onDeleteAccess={isMaster ? handleDeleteAccess : undefined}
                 />
               ))}
             </ul>
@@ -541,7 +575,11 @@ export default function StaffPage() {
                   s={s}
                   index={i + maintGroup.length}
                   onEdit={handleEdit}
-                  onDelete={isAdmin && s.id !== myContactId ? handleDelete : undefined}
+                  onDelete={
+                    isAdmin && s.id !== myContactId && (isMaster || !(s._count?.users ?? 0))
+                      ? handleDelete
+                      : undefined
+                  }
                   canEdit={isAdmin || s.id === myContactId}
                 />
               ))}

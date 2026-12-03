@@ -36,6 +36,7 @@ const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>
 
 beforeEach(() => {
   mockReset(prismaMock);
+  prismaMock.internalContact.findUnique.mockResolvedValue({ role: 'Supervisor' } as any);
   mockGetServerSession.mockResolvedValue({ user: { id: 'user-1', name: 'Admin' } });
   prismaMock.auditLog.create.mockResolvedValue({} as any);
   delete process.env.EMAIL_DOMAIN;
@@ -57,6 +58,7 @@ const validProfessionalBody = {
   name: 'Carlos Silva',
   email: 'carlos@compasss.com.br',
   phone: '(11) 91234-5678',
+  supervisorId: 'cabcdefghijklmnopqrstuvwx',
 };
 
 const filteredUser = {
@@ -64,7 +66,7 @@ const filteredUser = {
     id: 'supervisor-1',
     name: 'Supervisor',
     role: 'Supervisor',
-    internalContactId: 'contact-1',
+    internalContactId: 'ccccccccccccccccccccccccc',
   },
 };
 
@@ -120,6 +122,32 @@ describe('GET /api/professionals', () => {
 // POST /api/professionals
 // ---------------------------------------------------------------------------
 describe('POST /api/professionals', () => {
+  it('requires a responsible contact for an admin-created technician', async () => {
+    const { supervisorId: _supervisorId, ...body } = validProfessionalBody;
+    const response = await POST(
+      new Request('http://localhost/api/professionals', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.professional.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a responsible contact without a supervisor or leader role', async () => {
+    prismaMock.internalContact.findUnique.mockResolvedValueOnce({
+      role: 'Comercial Serviços',
+    } as any);
+    const response = await POST(
+      new Request('http://localhost/api/professionals', {
+        method: 'POST',
+        body: JSON.stringify(validProfessionalBody),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.professional.create).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when unauthenticated', async () => {
     mockGetServerSession.mockResolvedValueOnce(null);
 
@@ -150,7 +178,7 @@ describe('POST /api/professionals', () => {
     expect(body.name).toBe('Carlos Silva');
     expect(body.email).toBe('carlos@compasss.com.br');
     expect(prismaMock.professional.create).toHaveBeenCalledWith({
-      data: { ...validProfessionalBody, supervisorId: null },
+      data: validProfessionalBody,
     });
   });
 
@@ -163,7 +191,7 @@ describe('POST /api/professionals', () => {
 
       const req = new Request('http://localhost/api/professionals', {
         method: 'POST',
-        body: JSON.stringify(validProfessionalBody),
+        body: JSON.stringify({ ...validProfessionalBody, supervisorId }),
         headers: { 'Content-Type': 'application/json' },
       });
 
@@ -202,7 +230,7 @@ describe('POST /api/professionals', () => {
 
     const req = new Request('http://localhost/api/professionals', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Carlos Silva', email: 'carlos@compasss.com.br', phone: '' }),
+      body: JSON.stringify({ ...validProfessionalBody, phone: '' }),
       headers: { 'Content-Type': 'application/json' },
     });
 
@@ -224,7 +252,12 @@ describe('POST /api/professionals', () => {
 
     const req = new Request('http://localhost/api/professionals', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Ana Souza', email: 'ana@minha-empresa.com.br', phone: '' }),
+      body: JSON.stringify({
+        ...validProfessionalBody,
+        name: 'Ana Souza',
+        email: 'ana@minha-empresa.com.br',
+        phone: '',
+      }),
       headers: { 'Content-Type': 'application/json' },
     });
 
@@ -335,7 +368,7 @@ describe('POST /api/professionals', () => {
 
     const req = new Request('http://localhost/api/professionals', {
       method: 'POST',
-      body: JSON.stringify({ name: 'Carlos Silva', email: 'carlos@compasss.com.br' }),
+      body: JSON.stringify({ ...validProfessionalBody, phone: undefined }),
       headers: { 'Content-Type': 'application/json' },
     });
 
@@ -396,7 +429,7 @@ describe('PUT /api/professionals/[id]', () => {
     const response = await PUT_PROFESSIONAL(
       new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
         method: 'PUT',
-        body: JSON.stringify(validProfessionalBody),
+        body: JSON.stringify({ ...validProfessionalBody, supervisorId }),
       }),
       { params: Promise.resolve({ id: validProfessionalId }) },
     );

@@ -10,8 +10,9 @@ interface CalendarGridProps {
   appointments: Appointment[];
   contractColors: ReadonlyMap<string, string>;
   filterContractId: string | null;
-  holidays: { date: string; name: string }[];
+  holidays: ReadonlyMap<string, string>;
   onDayClick: (dateStr: string) => void;
+  onHolidayClick: (dateStr: string, name: string) => void;
   onMoveAppointment?: (appointmentId: string, newDate: string, targetId?: string) => void;
   lastSwap?: {
     firstDay: string;
@@ -79,6 +80,7 @@ export default function CalendarGrid({
   filterContractId,
   holidays,
   onDayClick,
+  onHolidayClick,
   onMoveAppointment,
   lastSwap,
 }: CalendarGridProps) {
@@ -144,11 +146,6 @@ export default function CalendarGrid({
     return map;
   }, [appointments]);
 
-  const holidaySet = useMemo(
-    () => new Set(holidays.map((h) => new Date(h.date).toISOString().split('T')[0])),
-    [holidays],
-  );
-
   // Quando há filtro, prioriza o apt do contrato filtrado mas mantém os outros visíveis (dimmed)
   // pra usuário enxergar ocupação real do dia ao mover visitas
   const getAppointment = (dateStr: string) => {
@@ -162,8 +159,6 @@ export default function CalendarGrid({
     return appointmentsByDate.get(dateStr)?.length ?? 0;
   };
 
-  const isHoliday = (dateStr: string) => holidaySet.has(dateStr);
-
   const handleDragStart = (e: React.DragEvent, apt: Appointment, dateStr: string) => {
     e.dataTransfer.setData('text/plain', apt.id);
     e.dataTransfer.effectAllowed = 'move';
@@ -171,7 +166,9 @@ export default function CalendarGrid({
   };
 
   const canDrop = (dateStr: string) =>
-    Boolean(onMoveAppointment && dragFromDate && dragFromDate !== dateStr && !isHoliday(dateStr));
+    Boolean(
+      onMoveAppointment && dragFromDate && dragFromDate !== dateStr && !holidays.has(dateStr),
+    );
 
   const handleDragOver = (e: React.DragEvent, dateStr: string) => {
     if (!canDrop(dateStr)) return;
@@ -267,7 +264,8 @@ export default function CalendarGrid({
                 const dateStr = `${year}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const apt = getAppointment(dateStr);
                 const aptCount = getAppointmentCount(dateStr);
-                const holiday = isHoliday(dateStr);
+                const holiday = holidays.get(dateStr);
+                const draggable = !holiday && !!apt && !!onMoveAppointment;
                 const isSdai = apt?.type === 'TESTE_SDAI';
                 const contractColor = apt
                   ? (contractColors.get(apt.contractId ?? '') ?? fallbackVisitColor)
@@ -284,18 +282,22 @@ export default function CalendarGrid({
                     : contractColor
                       ? contractTextColor(contractColor)
                       : 'var(--text-muted)';
-                const isDimmed = !!filterContractId && !!apt && apt.contractId !== filterContractId;
+                const isDimmed =
+                  !holiday && !!filterContractId && !!apt && apt.contractId !== filterContractId;
 
                 const isDragTarget = dragOverDate === dateStr;
 
                 return (
-                  <div
+                  <button
                     key={d}
+                    type="button"
                     data-calendar-day={dateStr}
-                    draggable={!!apt && !!onMoveAppointment}
-                    onClick={() => onDayClick(dateStr)}
+                    draggable={draggable}
+                    onClick={() =>
+                      holiday ? onHolidayClick(dateStr, holiday) : onDayClick(dateStr)
+                    }
                     onDragStart={
-                      apt && onMoveAppointment ? (e) => handleDragStart(e, apt, dateStr) : undefined
+                      draggable && apt ? (e) => handleDragStart(e, apt, dateStr) : undefined
                     }
                     onDragEnd={finishDrag}
                     onDragOver={(e) => handleDragOver(e, dateStr)}
@@ -309,7 +311,7 @@ export default function CalendarGrid({
                       background: isDragTarget && !apt ? 'var(--primary-subtle)' : cellColor,
                       color: textColor,
                       borderRadius: '6px',
-                      cursor: apt ? 'grab' : 'pointer',
+                      cursor: draggable ? 'grab' : 'pointer',
                       border: isDragTarget
                         ? '2px dashed var(--primary)'
                         : apt
@@ -336,10 +338,13 @@ export default function CalendarGrid({
                         e.currentTarget.style.borderColor = 'rgba(255,255,255,0.03)';
                     }}
                     title={
-                      apt
+                      holiday ??
+                      (apt
                         ? `${apt.client?.name}: ${apt.type}${aptCount > 1 ? ` (+${aptCount - 1} mais)` : ''}`
-                        : ''
+                        : undefined)
                     }
+                    aria-label={holiday ? `${d} de ${monthStr}: ${holiday}` : undefined}
+                    aria-haspopup={holiday ? 'dialog' : undefined}
                   >
                     {d}
                     {isSdai ? (
@@ -353,7 +358,7 @@ export default function CalendarGrid({
                       </>
                     ) : (
                       apt && (
-                        <div
+                        <span
                           aria-hidden="true"
                           style={{
                             width: '4px',
@@ -380,7 +385,7 @@ export default function CalendarGrid({
                         +{aptCount - 1}
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
