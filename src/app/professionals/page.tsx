@@ -81,11 +81,15 @@ export default function ProfessionalsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (status !== 'authenticated') return;
+    if (isAdmin && !supervisorId) {
+      showToast('Selecione um responsável direto para o técnico.', 'error');
+      return;
+    }
     const payload: Record<string, unknown> = {
       name,
       email: `${emailPrefix.split('@')[0]}@${EMAIL_DOMAIN}`,
       phone,
-      ...(isAdmin && { supervisorId: supervisorId || null }),
+      ...(isAdmin && { supervisorId }),
     };
     if (isAdmin && !editingId && selectedContracts.length > 0) {
       payload.contractIds = selectedContracts;
@@ -239,8 +243,9 @@ export default function ProfessionalsPage() {
                   className="form-input"
                   value={supervisorId}
                   onChange={(e) => setSupervisorId(e.target.value)}
+                  required
                 >
-                  <option value="">Sem responsável direto</option>
+                  <option value="">Selecione o responsável direto</option>
                   {supervisors.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} — {migrateRole(s.role)}

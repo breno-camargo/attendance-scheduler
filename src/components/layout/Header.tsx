@@ -39,6 +39,7 @@ const navLinks = [
   { name: 'Clientes', href: '/clients' },
   { name: 'Técnicos', href: '/professionals' },
   { name: 'Equipe', href: '/staff' },
+  { name: 'Administração', href: '/admin' },
   { name: 'Calendário', href: '/calendar' },
   { name: 'Feriados', href: '/holidays' },
   { name: 'Importar', href: '/import' },
@@ -47,6 +48,8 @@ const navLinks = [
 export default function Header() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
+  const isMaster = session?.user?.email?.split('@')[0]?.toLowerCase() === 'breno.camargo';
+  const visibleNavLinks = navLinks.filter((link) => link.href !== '/admin' || isMaster);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [menuOpen, setMenuOpen] = useState(false);
   const [navIndicator, setNavIndicator] = useState({ left: 0, width: 0, visible: false });
@@ -77,7 +80,9 @@ export default function Header() {
   }, [menuOpen]);
 
   useEffect(() => {
-    const activeIndex = navLinks.findIndex((link) => link.href === pathname);
+    const activeIndex = navLinks
+      .filter((link) => link.href !== '/admin' || isMaster)
+      .findIndex((link) => link.href === pathname);
     const activeLink = activeIndex >= 0 ? navLinkRefs.current[activeIndex] : null;
     const nav = navRef.current;
 
@@ -110,7 +115,7 @@ export default function Header() {
       observer.disconnect();
       window.removeEventListener('resize', updateIndicator);
     };
-  }, [pathname]);
+  }, [pathname, isMaster]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -195,7 +200,7 @@ export default function Header() {
 
         {/* Desktop nav */}
         <nav className="desktop-nav" ref={navRef}>
-          {navLinks.map((link, index) => {
+          {visibleNavLinks.map((link, index) => {
             const active = pathname === link.href;
             const warm = routeWarmers[link.href];
             return (
@@ -247,7 +252,9 @@ export default function Header() {
               <>
                 <p className="user-info__name">{session?.user?.name ?? ''}</p>
                 <p className="user-info__role">
-                  {(session?.user as { role?: string } | undefined)?.role ?? ''}
+                  {isMaster
+                    ? 'Administrador master'
+                    : ((session?.user as { role?: string } | undefined)?.role ?? '')}
                 </p>
               </>
             )}
@@ -350,7 +357,7 @@ export default function Header() {
       {/* Mobile nav overlay */}
       {menuOpen && (
         <nav className="mobile-nav">
-          {navLinks.map((link) => (
+          {visibleNavLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}

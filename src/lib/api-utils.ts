@@ -3,6 +3,7 @@ import { getServerSession, type Session } from 'next-auth';
 
 import { authOptions } from './auth';
 import { capitalizeName, formatPhone, maskPII } from './formatting';
+import prisma from './prisma';
 
 export async function requireAuth() {
   const session = await getServerSession(authOptions);
@@ -22,6 +23,39 @@ export async function requireAuthSession(): Promise<
   if (!session || session.user?.sessionInvalidated) {
     return {
       error: NextResponse.json({ error: 'Não autorizado' }, { status: 401 }),
+      session: null,
+    };
+  }
+  return { error: null, session };
+}
+
+/** Account management is reserved for the named master account, verified in the database. */
+export async function requireMasterAccount(): Promise<
+  { error: NextResponse; session: null } | { error: null; session: Session }
+> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id || session.user.sessionInvalidated) {
+    return {
+      error: NextResponse.json({ error: 'Não autorizado' }, { status: 401 }),
+      session: null,
+    };
+  }
+  if (session.user.mustChangePassword) {
+    return {
+      error: NextResponse.json({ error: 'Troque sua senha antes de continuar' }, { status: 403 }),
+      session: null,
+    };
+  }
+  const account = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { username: true, active: true },
+  });
+  if (!account?.active || account.username !== 'breno.camargo') {
+    return {
+      error: NextResponse.json(
+        { error: 'Apenas a conta master pode gerenciar acessos' },
+        { status: 403 },
+      ),
       session: null,
     };
   }

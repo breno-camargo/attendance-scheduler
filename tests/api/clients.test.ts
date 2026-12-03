@@ -32,6 +32,7 @@ const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>
 
 beforeEach(() => {
   mockReset(prismaMock);
+  prismaMock.professional.findUnique.mockResolvedValue({ supervisorId: 'supervisor-1' } as any);
   mockGetServerSession.mockResolvedValue({ user: { id: 'user-1', name: 'Admin' } });
   prismaMock.auditLog.create.mockResolvedValue({} as any);
 });
@@ -70,7 +71,7 @@ const validClientBody = {
   targetMonths: 'Jan,Feb',
   systemTypes: 'CFTV',
   preferredDays: 'Mon,Wed',
-  // professionalId is optional — omit rather than pass null (schema rejects null)
+  professionalId: 'cabcdefghijklmnopqrstuvwx',
 };
 
 const filteredUser = {
@@ -160,6 +161,30 @@ describe('GET /api/clients', () => {
 // POST /api/clients
 // ---------------------------------------------------------------------------
 describe('POST /api/clients', () => {
+  it('requires a technician linked to a supervisor', async () => {
+    prismaMock.professional.findUnique.mockResolvedValueOnce({ supervisorId: null } as any);
+    const response = await POST(
+      new Request('http://localhost/api/clients', {
+        method: 'POST',
+        body: JSON.stringify(validClientBody),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.client.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a technician in the submitted contract', async () => {
+    const { professionalId: _professionalId, ...body } = validClientBody;
+    const response = await POST(
+      new Request('http://localhost/api/clients', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.client.create).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when unauthenticated', async () => {
     mockGetServerSession.mockResolvedValueOnce(null);
 
@@ -199,7 +224,7 @@ describe('POST /api/clients', () => {
       method: 'POST',
       body: JSON.stringify({
         ...validClientBody,
-        professionalId: 'clprof00000000000000000001',
+        professionalId: validClientBody.professionalId,
       }),
       headers: { 'Content-Type': 'application/json' },
     });
@@ -350,6 +375,7 @@ describe('POST /api/clients', () => {
       name: 'Condominio Minimo',
       visitsPerMonth: 1,
       frequency: 'MONTHLY',
+      professionalId: validClientBody.professionalId,
     };
 
     const req = new Request('http://localhost/api/clients', {
@@ -363,7 +389,7 @@ describe('POST /api/clients', () => {
     expect(response.status).toBe(201);
     const createCall = prismaMock.client.create.mock.calls[0][0] as any;
     expect(createCall.data.phone).toBeNull();
-    expect(createCall.data.contracts.create.professionalId).toBeNull();
+    expect(createCall.data.contracts.create.professionalId).toBe(validClientBody.professionalId);
   });
 });
 

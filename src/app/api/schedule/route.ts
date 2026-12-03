@@ -5,9 +5,8 @@ import {
   requireContractInScope,
   requireProfessionalInScope,
 } from '@/lib/api-utils';
-import { getHolidaysForYear } from '@/lib/holidays';
 import prisma from '@/lib/prisma';
-import { renumberContractVisits } from '@/lib/schedule-service';
+import { findScheduleHoliday, renumberContractVisits } from '@/lib/schedule-service';
 import { appointmentSchema } from '@/lib/schemas';
 
 /**
@@ -56,13 +55,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // Bloqueia agendamento em feriado
     const appointmentDate = new Date(data.date);
-    const year = appointmentDate.getUTCFullYear();
-    const dateKey = appointmentDate.toISOString().split('T')[0];
-    const holidayKeys = new Set(getHolidaysForYear(year).map((h) => h.date));
-    if (holidayKeys.has(dateKey)) {
-      return ApiUtils.error('Não é possível agendar em um feriado', null, 400);
+    const holiday = await findScheduleHoliday(appointmentDate);
+    if (holiday) {
+      return ApiUtils.error(`${holiday.name} · Agendamento bloqueado`, null, 400);
     }
 
     const appointment = await prisma.appointment.create({
@@ -70,7 +66,7 @@ export async function POST(request: Request) {
         clientId: data.clientId,
         professionalId: data.professionalId,
         contractId: data.contractId || null,
-        date: new Date(data.date),
+        date: appointmentDate,
         type: data.type,
         observation: data.observation || '',
       },

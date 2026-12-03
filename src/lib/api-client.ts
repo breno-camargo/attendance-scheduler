@@ -255,6 +255,8 @@ export const staffApi = {
         ),
       ['staff'],
     ),
+  deleteAccess: (id: string) =>
+    withInvalidation(() => del(`/api/internal-contacts/${id}/access`), ['staff']),
   create: (data: Record<string, unknown>) =>
     withInvalidation(() => post<InternalContact>('/api/internal-contacts', data), ['staff']),
   update: (id: string, data: Record<string, unknown>) =>

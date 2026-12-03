@@ -25,7 +25,10 @@ vi.mock('next-auth', () => ({
 }));
 vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 
-import { POST as CREATE_ACCESS } from '@/app/api/internal-contacts/[id]/access/route';
+import {
+  POST as CREATE_ACCESS,
+  DELETE as DELETE_ACCESS,
+} from '@/app/api/internal-contacts/[id]/access/route';
 import { PUT, DELETE } from '@/app/api/internal-contacts/[id]/route';
 import { GET, POST } from '@/app/api/internal-contacts/route';
 import { EMAIL_DOMAIN, ESCALATION_ROLES, TECHNICAL_LEADER_ROLE } from '@/lib/constants';
@@ -35,7 +38,11 @@ const prismaMock = prisma as unknown as ReturnType<typeof mockDeep<PrismaClient>
 
 beforeEach(() => {
   mockReset(prismaMock);
-  mockGetServerSession.mockResolvedValue({ user: { name: 'Admin' } });
+  mockGetServerSession.mockResolvedValue({ user: { id: 'master-id', name: 'Admin' } });
+  prismaMock.user.findUnique.mockResolvedValue({
+    username: 'breno.camargo',
+    active: true,
+  } as never);
   // Mock $transaction to execute the callback with prismaMock as the transaction client
   prismaMock.$transaction.mockImplementation((cb: (tx: typeof prismaMock) => Promise<unknown>) =>
     cb(prismaMock),
@@ -77,9 +84,22 @@ describe('POST /api/internal-contacts/[id]/access', () => {
     );
 
   it('denies a supervisor account even for its own contact', async () => {
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      username: 'supervisor',
+      active: true,
+    } as never);
     mockGetServerSession.mockResolvedValueOnce({
-      user: { role: 'Supervisor', internalContactId: validId },
+      user: { id: 'supervisor-id', role: 'Supervisor', internalContactId: validId },
     });
+    expect((await createAccess()).status).toBe(403);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it('denies another admin account', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      username: 'outro.admin',
+      active: true,
+    } as never);
     expect((await createAccess()).status).toBe(403);
     expect(prismaMock.user.create).not.toHaveBeenCalled();
   });
@@ -152,6 +172,32 @@ describe('POST /api/internal-contacts/[id]/access', () => {
     prismaMock.internalContact.findUnique.mockResolvedValue(contact);
     expect((await createAccess()).status).toBe(400);
     expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('DELETE /api/internal-contacts/[id]/access', () => {
+  const deleteAccess = () =>
+    DELETE_ACCESS(
+      new Request(`http://localhost/api/internal-contacts/${validId}/access`, { method: 'DELETE' }),
+      { params: Promise.resolve({ id: validId }) },
+    );
+
+  it('removes the login without deleting the contact', async () => {
+    prismaMock.user.deleteMany.mockResolvedValue({ count: 1 });
+    expect((await deleteAccess()).status).toBe(200);
+    expect(prismaMock.user.deleteMany).toHaveBeenCalledWith({
+      where: { internalContactId: validId, id: { not: 'master-id' } },
+    });
+    expect(prismaMock.internalContact.delete).not.toHaveBeenCalled();
+  });
+
+  it('denies another admin account', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      username: 'outro.admin',
+      active: true,
+    } as never);
+    expect((await deleteAccess()).status).toBe(403);
+    expect(prismaMock.user.deleteMany).not.toHaveBeenCalled();
   });
 });
 

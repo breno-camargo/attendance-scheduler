@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 
-import { ApiUtils, rateLimitKeyFromSession, requireAuthWithScope } from '@/lib/api-utils';
+import { ApiUtils, rateLimitKeyFromSession, requireMasterAccount } from '@/lib/api-utils';
 import { writeAuditLog } from '@/lib/audit-log';
 import { canCreateTeamAccess, EMAIL_DOMAIN } from '@/lib/constants';
 import prisma from '@/lib/prisma';
@@ -10,11 +10,8 @@ import { checkApiRateLimit } from '@/lib/rate-limit';
 import { teamAccessEmailSchema } from '@/lib/schemas';
 
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
-  const result = await requireAuthWithScope();
-  if ('error' in result) return result.error;
-  if (result.auth.scope !== 'all' || result.session.user?.mustChangePassword) {
-    return ApiUtils.error('Apenas o administrador pode criar acessos', null, 403);
-  }
+  const result = await requireMasterAccount();
+  if (result.error) return result.error;
 
   const { id } = await props.params;
   if (!/^c[a-z0-9]{24}$/.test(id)) return ApiUtils.error('ID inválido', null, 400);
@@ -102,5 +99,33 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     // Erros de escrita do Prisma podem incluir o hash da senha.
     console.error('[TeamAccess] Falha ao criar acesso', error instanceof Error ? error.name : null);
     return ApiUtils.error('Erro ao criar acesso', null, 500);
+  }
+}
+
+export async function DELETE(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const result = await requireMasterAccount();
+  if (result.error) return result.error;
+  const { id } = await props.params;
+  if (!/^c[a-z0-9]{24}$/.test(id)) return ApiUtils.error('ID inválido', null, 400);
+
+  try {
+    const deleted = await prisma.user.deleteMany({
+      where: { internalContactId: id, id: { not: result.session.user.id } },
+    });
+    if (!deleted.count) return ApiUtils.error('Acesso não encontrado', null, 404);
+    await writeAuditLog({
+      session: result.session,
+      action: 'TEAM_ACCESS_DELETED',
+      entityType: 'USER',
+      entityId: id,
+      metadata: { internalContactId: id, deletedCount: deleted.count },
+    });
+    return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error(
+      '[TeamAccess] Falha ao excluir acesso',
+      error instanceof Error ? error.name : null,
+    );
+    return ApiUtils.error('Erro ao excluir acesso', null, 500);
   }
 }

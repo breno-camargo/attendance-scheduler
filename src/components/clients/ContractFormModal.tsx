@@ -29,6 +29,7 @@ export default function ContractFormModal({
   professionals,
 }: ContractFormModalProps) {
   const { showToast } = useToast();
+  const eligibleProfessionals = professionals.filter((professional) => professional.supervisorId);
   const contract = initialData?.contracts?.[0];
   const initialPhone = formatPhone(initialData?.phone || '');
   const formId = 'contract-form';
@@ -110,7 +111,9 @@ export default function ContractFormModal({
         setJanuaryVisits('');
         setFrequency('MONTHLY');
         setTargetMonths([]);
-        setProfessionalId(professionals[0]?.id || '');
+        setProfessionalId(
+          professionals.find((professional) => professional.supervisorId)?.id || '',
+        );
         setAvailableSystems([...DEFAULT_SYSTEMS]);
         setSelectedSystems(['SDAI', 'CFTV']);
         setPreferredDays([]);
@@ -162,6 +165,10 @@ export default function ContractFormModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!professionalId || !eligibleProfessionals.some(({ id }) => id === professionalId)) {
+      showToast('Selecione um técnico vinculado a um supervisor.', 'error');
+      return;
+    }
     if (
       isMonthly &&
       (monthlyAverage < 1 || monthlyAverage > 30 || !Number.isInteger(monthlyAverage * 2))
@@ -230,7 +237,7 @@ export default function ContractFormModal({
           <button
             type="submit"
             form={formId}
-            disabled={saving}
+            disabled={saving || eligibleProfessionals.length === 0}
             className="btn-primary"
             style={{ flex: 1 }}
           >
@@ -333,15 +340,19 @@ export default function ContractFormModal({
               className="form-input"
               value={professionalId}
               onChange={(e) => setProfessionalId(e.target.value)}
+              required
               style={{ cursor: 'pointer' }}
             >
               <option value="">Selecione o Técnico</option>
-              {professionals.map((p) => (
+              {eligibleProfessionals.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
             </select>
+            {eligibleProfessionals.length === 0 && (
+              <small>Cadastre um técnico vinculado a um supervisor para criar contratos.</small>
+            )}
           </div>
         </div>
 

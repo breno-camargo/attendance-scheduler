@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
-import { ApiUtils, requireAuthWithScope } from '@/lib/api-utils';
+import { ApiUtils, requireAuthWithScope, requireMasterAccount } from '@/lib/api-utils';
 import { canCreateTeamAccess, migrateRole, UNIQUE_ROLES } from '@/lib/constants';
 import prisma from '@/lib/prisma';
 import { internalContactSchema, teamAccessEmailSchema } from '@/lib/schemas';
@@ -174,6 +174,10 @@ export async function DELETE(request: Request, props: { params: Promise<{ id: st
       return ApiUtils.error('ID inválido', null, 400);
     }
     const removeAccess = new URL(request.url).searchParams.get('removeAccess') === 'true';
+    if (removeAccess) {
+      const master = await requireMasterAccount();
+      if (master.error) return master.error;
+    }
     const actorId = result.session.user?.id;
     if (removeAccess && !actorId) {
       return ApiUtils.error('Entre novamente para excluir um acesso vinculado', null, 401);

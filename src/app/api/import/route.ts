@@ -1,14 +1,19 @@
 import type { Worksheet } from 'exceljs';
+import { z } from 'zod';
 
 import { ApiUtils, rateLimitKeyFromSession, requireAuthWithScope } from '@/lib/api-utils';
 import { audit } from '@/lib/audit';
 import { parseSystemTypes } from '@/lib/formatting';
 import { parseMonthlyVisits } from '@/lib/monthly-visits';
 import prisma from '@/lib/prisma';
-import { checkImportRateLimit } from '@/lib/rate-limit';
+import { checkImportRateLimit, checkPreviewRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 const MAX_IMPORT_ROWS = 500;
+const importRowsSchema = z
+  .array(z.record(z.string().max(100), z.string().max(500)))
+  .min(1)
+  .max(MAX_IMPORT_ROWS);
 
 function cellToString(value: unknown): string {
   if (value == null) return '';
@@ -69,8 +74,14 @@ export async function POST(request: Request) {
     return ApiUtils.error('Apenas o coordenador pode importar planilhas', null, 403);
   }
 
+  const formData = await request.formData();
+  const file = formData.get('file') as File | null;
+  const confirmedRows = formData.get('rows');
+  const previewOnly = Boolean(file) || formData.get('preview') === 'true';
   const rateKey = rateLimitKeyFromSession(result.session, request);
-  const allowed = await checkImportRateLimit(rateKey);
+  const allowed = previewOnly
+    ? await checkPreviewRateLimit(`import:${rateKey}`)
+    : await checkImportRateLimit(rateKey);
   if (!allowed) {
     return ApiUtils.error(
       'Muitas importações em pouco tempo. Aguarde antes de tentar de novo.',
@@ -80,15 +91,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const formData = await request.formData();
-    const file = formData.get('file') as File | null;
-
-    if (!file) {
+    if (!file && typeof confirmedRows !== 'string') {
       return ApiUtils.error('Nenhum arquivo enviado', null, 400);
     }
 
     // Validação de tamanho (máx 5MB)
-    if (file.size > 5 * 1024 * 1024) {
+    if (file && file.size > 5 * 1024 * 1024) {
       return ApiUtils.error('Arquivo muito grande. Máximo permitido: 5MB', null, 400);
     }
 
@@ -97,26 +105,34 @@ export async function POST(request: Request) {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'application/vnd.ms-excel',
     ];
-    if (file.type && !validTypes.includes(file.type)) {
+    if (file?.type && !validTypes.includes(file.type)) {
       return ApiUtils.error('Formato inválido. Envie um arquivo .xlsx', null, 400);
     }
-    const ext = file.name?.split('.').pop()?.toLowerCase();
+    const ext = file?.name?.split('.').pop()?.toLowerCase();
     if (ext && !['xlsx', 'xls'].includes(ext)) {
       return ApiUtils.error('Formato inválido. Envie um arquivo .xlsx', null, 400);
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const ExcelJS = (await import('exceljs')).default;
-    const workbook = new ExcelJS.Workbook();
-    // exceljs 4.4 espera Buffer legado; @types/node retorna Buffer<ArrayBuffer> parametrizado.
-    // Compatível em runtime.
-    // @ts-expect-error exceljs types lag behind @types/node Buffer generic
-    await workbook.xlsx.load(Buffer.from(arrayBuffer));
-    const sheet = workbook.worksheets[0];
-    if (!sheet) {
-      return ApiUtils.error('Planilha vazia', null, 400);
+    let rows: Record<string, string>[];
+    if (file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const ExcelJS = (await import('exceljs')).default;
+      const workbook = new ExcelJS.Workbook();
+      // @ts-expect-error exceljs types lag behind @types/node Buffer generic
+      await workbook.xlsx.load(Buffer.from(arrayBuffer));
+      const sheet = workbook.worksheets[0];
+      if (!sheet) return ApiUtils.error('Planilha vazia', null, 400);
+      rows = sheetToJson(sheet).map((row) => ({
+        ...row,
+        Técnico: row['Técnico'] || row.Tecnico || '',
+      }));
+    } else {
+      if (confirmedRows!.toString().length > 1_000_000)
+        return ApiUtils.error('Planilha muito grande', null, 400);
+      const parsed = importRowsSchema.safeParse(JSON.parse(confirmedRows as string));
+      if (!parsed.success) return ApiUtils.error('Dados da planilha inválidos', null, 400);
+      rows = parsed.data as Record<string, string>[];
     }
-    const rows = sheetToJson(sheet);
 
     if (rows.length === 0) {
       return ApiUtils.error('Planilha vazia', null, 400);
@@ -153,6 +169,9 @@ export async function POST(request: Request) {
     let techsCreated = 0;
     let clientsCreated = 0;
     const errors: string[] = [];
+    const warnings: string[] = [];
+    const rowStatuses: { status: 'ready' | 'existing' | 'duplicate' | 'error'; message: string }[] =
+      rows.map(() => ({ status: 'ready', message: 'Pronta para importar' }));
     const emailDomain = process.env.EMAIL_DOMAIN || 'compasss.com.br';
 
     // ── PASSADA 1: Parsear linhas e identificar o que precisa criar ──
@@ -182,6 +201,10 @@ export async function POST(request: Request) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const lineNum = i + 2;
+      const fail = (message: string) => {
+        errors.push(`Linha ${lineNum}: ${message}`);
+        rowStatuses[i] = { status: 'error', message };
+      };
 
       const clientName = String(row['Cliente'] ?? '').trim();
       const clientPhone = String(row['Telefone'] ?? '').trim();
@@ -190,10 +213,12 @@ export async function POST(request: Request) {
       const systemTypes = parseSystemTypes(String(row['Sistemas'] ?? '')).join(',');
       const rawVisits = String(row['Visitas/Mês'] ?? row['Visitas'] ?? '2');
       const monthlyVisits = parseMonthlyVisits(rawVisits);
+      if (!Number.isFinite(monthlyVisits) || monthlyVisits < 1 || monthlyVisits > 30) {
+        fail('informe entre 1 e 30 visitas por mês');
+        continue;
+      }
       if (Number.isFinite(monthlyVisits) && !Number.isInteger(monthlyVisits)) {
-        errors.push(
-          `Linha ${lineNum}: configure a alternância de visitas no cadastro do contrato.`,
-        );
+        fail('configure a alternância de visitas no cadastro do contrato');
         continue;
       }
       const visitsPerMonth = parseInt(rawVisits) || 2;
@@ -201,6 +226,10 @@ export async function POST(request: Request) {
         .trim()
         .toLowerCase();
       const frequency = FREQ_MAP[freqRaw] || 'MONTHLY';
+      if (!FREQ_MAP[freqRaw]) {
+        fail('frequência inválida');
+        continue;
+      }
       const daysRaw = String(row['Dias Preferidos'] ?? row['Dias'] ?? '')
         .trim()
         .toLowerCase();
@@ -210,7 +239,28 @@ export async function POST(request: Request) {
       const techScope = String(row['Escopo'] ?? '').trim();
 
       if (!clientName) {
-        errors.push(`Linha ${lineNum}: nome do cliente vazio`);
+        fail('nome do cliente vazio');
+        continue;
+      }
+      if (!techName) {
+        fail('técnico obrigatório');
+        continue;
+      }
+      if (!clientPhone) warnings.push(`Linha ${lineNum}: telefone do cliente não informado`);
+      if (!techPhone) warnings.push(`Linha ${lineNum}: telefone do técnico não informado`);
+      if (!techEmail && !profCache.has(techName.toLowerCase().trim())) {
+        warnings.push(`Linha ${lineNum}: e-mail do técnico será gerado a partir do nome`);
+      }
+      const assignedSupervisorId = techScope ? supervisorMap.get(techScope.toLowerCase()) : null;
+      if (!profCache.has(techName.toLowerCase().trim()) && !assignedSupervisorId) {
+        fail('informe um responsável direto válido para o técnico');
+        continue;
+      }
+      if (
+        profCache.has(techName.toLowerCase().trim()) &&
+        !profCache.get(techName.toLowerCase().trim())?.supervisorId
+      ) {
+        fail('vincule o técnico a um responsável direto antes da importação');
         continue;
       }
 
@@ -233,9 +283,7 @@ export async function POST(request: Request) {
               ? techEmail
               : `${techEmail}@${emailDomain}`
             : `${techName.toLowerCase().replace(/\s+/g, '.')}@${emailDomain}`;
-          const supervisorId = techScope
-            ? supervisorMap.get(techScope.toLowerCase()) || null
-            : null;
+          const supervisorId = assignedSupervisorId || null;
           techData = {
             name: ApiUtils.capitalizeName(techName),
             email,
@@ -266,88 +314,152 @@ export async function POST(request: Request) {
       });
     }
 
-    // ── PASSADA 2: Criar técnicos e clientes novos em batch ──
-    if (newTechs.size > 0) {
-      await prisma.professional.createMany({
-        data: Array.from(newTechs.values()),
-        skipDuplicates: true,
-      });
-      techsCreated = newTechs.size;
-      // Recarregar cache com IDs gerados
-      const freshProfs = await prisma.professional.findMany({
-        where: { name: { in: Array.from(newTechs.values()).map((t) => t.name) } },
-      });
-      freshProfs.forEach((p) => profCache.set(p.name.toLowerCase().trim(), p));
-    }
-
-    if (newClients.size > 0) {
-      await prisma.client.createMany({
-        data: Array.from(newClients.values()),
-        skipDuplicates: true,
-      });
-      clientsCreated = newClients.size;
-      const freshClients = await prisma.client.findMany({
-        where: { name: { in: Array.from(newClients.values()).map((c) => c.name) } },
-        include: { contracts: true },
-      });
-      freshClients.forEach((c) => clientCache.set(c.name.toLowerCase().trim(), c));
-    }
-
-    // ── PASSADA 3: Criar contratos em batch ──
-    const contractsToCreate: {
-      clientId: string;
-      professionalId: string | null;
-      systemTypes: string | null;
-      visitsPerMonth: number;
-      frequency: string;
-      preferredDays: string | null;
-    }[] = [];
-
-    for (const pr of parsedRows) {
-      const professionalId = pr.techKey ? (profCache.get(pr.techKey)?.id ?? null) : null;
-      const clientKey = pr.clientName.toLowerCase().trim();
-      const client = clientCache.get(clientKey);
-      if (!client) continue;
-
-      // Normaliza ambos lados pra que dados legados com espaço ("SDAI, CFTV")
-      // batam com a versão normalizada ("SDAI,CFTV") e não criem duplicata
-      const hasContract = client.contracts?.some(
-        (c) =>
-          parseSystemTypes(c.systemTypes).join(',') === pr.systemTypes &&
-          c.professionalId === professionalId,
-      );
-      if (hasContract) {
-        skipped++;
+    const seenContracts = new Map<string, number>();
+    let existingContracts = 0;
+    let duplicateContracts = 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (rowStatuses[i].status === 'error') continue;
+      const row = rows[i];
+      const clientKey = row.Cliente.trim().toLowerCase();
+      const technicianKey = String(row.Técnico || row.Tecnico || '')
+        .trim()
+        .toLowerCase();
+      const systems = parseSystemTypes(row.Sistemas || '').join(',');
+      const key = JSON.stringify([clientKey, technicianKey, systems]);
+      const firstLine = seenContracts.get(key);
+      if (firstLine !== undefined) {
+        rowStatuses[i] = { status: 'duplicate', message: `Repete a linha ${firstLine}` };
+        duplicateContracts++;
         continue;
       }
+      seenContracts.set(key, i + 2);
+      const client = clientCache.get(clientKey);
+      const technician = profCache.get(technicianKey);
+      if (
+        client?.contracts?.some(
+          (contract) =>
+            contract.professionalId === technician?.id &&
+            parseSystemTypes(contract.systemTypes).join(',') === systems,
+        )
+      ) {
+        rowStatuses[i] = { status: 'existing', message: 'Contrato já cadastrado' };
+        existingContracts++;
+      }
+    }
 
-      contractsToCreate.push({
-        clientId: client.id,
-        professionalId,
-        systemTypes: pr.systemTypes || null,
-        visitsPerMonth: pr.visitsPerMonth,
-        frequency: pr.frequency,
-        preferredDays: pr.preferredDays,
+    if (previewOnly) {
+      return ApiUtils.success({
+        preview: true,
+        rows,
+        errors,
+        warnings,
+        rowStatuses,
+        summary: {
+          contracts: rows.length - errors.length - existingContracts - duplicateContracts,
+          clients: newClients.size,
+          technicians: newTechs.size,
+          existing: existingContracts,
+          duplicates: duplicateContracts,
+          errors: errors.length,
+        },
+        supervisors: internalStaff
+          .filter(({ id }) => [...supervisorMap.values()].includes(id))
+          .map(({ name }) => name),
+        technicians: existingProfs.map(({ name }) => name),
+        clients: existingClients.map(({ name }) => name),
       });
-      created++;
     }
+    if (errors.length)
+      return ApiUtils.error('Corrija todas as linhas antes de importar', errors, 400);
 
-    if (contractsToCreate.length > 0) {
-      await prisma.contract.createMany({ data: contractsToCreate });
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      if (newTechs.size > 0) {
+        await tx.professional.createMany({
+          data: Array.from(newTechs.values()),
+          skipDuplicates: true,
+        });
+        techsCreated = newTechs.size;
+        // Recarregar cache com IDs gerados
+        const freshProfs = await tx.professional.findMany({
+          where: { name: { in: Array.from(newTechs.values()).map((t) => t.name) } },
+        });
+        freshProfs.forEach((p) => profCache.set(p.name.toLowerCase().trim(), p));
+      }
+
+      if (newClients.size > 0) {
+        await tx.client.createMany({
+          data: Array.from(newClients.values()),
+          skipDuplicates: true,
+        });
+        clientsCreated = newClients.size;
+        const freshClients = await tx.client.findMany({
+          where: { name: { in: Array.from(newClients.values()).map((c) => c.name) } },
+          include: { contracts: true },
+        });
+        freshClients.forEach((c) => clientCache.set(c.name.toLowerCase().trim(), c));
+      }
+
+      // ── PASSADA 3: Criar contratos em batch ──
+      const contractsToCreate: {
+        clientId: string;
+        professionalId: string;
+        systemTypes: string | null;
+        visitsPerMonth: number;
+        frequency: string;
+        preferredDays: string | null;
+      }[] = [];
+
+      for (const pr of parsedRows) {
+        const professionalId = pr.techKey ? (profCache.get(pr.techKey)?.id ?? null) : null;
+        const clientKey = pr.clientName.toLowerCase().trim();
+        const client = clientCache.get(clientKey);
+        if (!client || !professionalId)
+          throw new Error('Técnico ou cliente indisponível durante a importação');
+
+        // Normaliza ambos lados pra que dados legados com espaço ("SDAI, CFTV")
+        // batam com a versão normalizada ("SDAI,CFTV") e não criem duplicata
+        const hasContract = client.contracts?.some(
+          (c) =>
+            parseSystemTypes(c.systemTypes).join(',') === pr.systemTypes &&
+            c.professionalId === professionalId,
+        );
+        const alreadyQueued = contractsToCreate.some(
+          (contract) =>
+            contract.clientId === client.id &&
+            contract.professionalId === professionalId &&
+            parseSystemTypes(contract.systemTypes).join(',') === pr.systemTypes,
+        );
+        if (hasContract || alreadyQueued) {
+          skipped++;
+          continue;
+        }
+
+        contractsToCreate.push({
+          clientId: client.id,
+          professionalId,
+          systemTypes: pr.systemTypes || null,
+          visitsPerMonth: pr.visitsPerMonth,
+          frequency: pr.frequency,
+          preferredDays: pr.preferredDays,
+        });
+        created++;
+      }
+
+      if (contractsToCreate.length > 0) {
+        await tx.contract.createMany({ data: contractsToCreate });
+      }
+
+      return { created, skipped, techsCreated, clientsCreated, total: rows.length };
+    });
 
     audit({
       event: 'DATA_IMPORTED',
-      details: `${created} criados, ${skipped} pulados, ${rows.length} total`,
+      details: `${result.created} criados, ${result.skipped} pulados, ${result.total} total`,
     });
 
     return ApiUtils.success({
-      created,
-      skipped,
-      techsCreated,
-      clientsCreated,
-      errors,
-      total: rows.length,
+      ...result,
+      errors: [],
     });
   } catch (error: unknown) {
     return ApiUtils.error('Erro ao processar planilha', error);

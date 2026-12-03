@@ -234,22 +234,20 @@ test.describe('Calendar page', () => {
   });
 
   // -------------------------------------------------------------------------
-  // 11. Holidays show with yellow background
+  // 11. Holidays show their name and block scheduling
   // -------------------------------------------------------------------------
-  test('holiday cells have yellow background', async ({ page }) => {
-    // Yellow cells use background: #eab308
-    const holidayCells = page.locator('[style*="#eab308"]');
-    const count = await holidayCells.count();
+  test('a holiday opens its details instead of the scheduling form', async ({ page }) => {
+    const holiday = page.getByRole('button', { name: /1 de Janeiro: Confraternização Universal/ });
+    await expect(holiday).toHaveAttribute('title', /Confraternização Universal/);
+    await expect(holiday).toHaveAttribute('draggable', 'false');
 
-    // Not every environment will have holidays seeded; just verify the selector
-    // returns the expected color when cells exist
-    if (count > 0) {
-      const bg = await holidayCells.first().evaluate((el) => (el as HTMLElement).style.background);
-      expect(bg).toContain('#eab308');
-    } else {
-      // Acceptable: no holidays in the DB for this year
-      console.log('No holiday cells found — DB may not have holidays seeded.');
-    }
+    await holiday.click();
+    const dialog = page.getByRole('dialog', { name: /Confraternização Universal/ });
+    await expect(dialog).toContainText('Agendamento de visitas bloqueado neste feriado.');
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(holiday).toBeFocused();
   });
 
   // -------------------------------------------------------------------------

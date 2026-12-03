@@ -38,6 +38,19 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
     const professionalScopeError = await requireProfessionalInScope(auth, data.professionalId);
     if (professionalScopeError) return professionalScopeError;
 
+    const professional = await prisma.professional.findUnique({
+      where: { id: data.professionalId },
+      select: { supervisorId: true },
+    });
+    if (!professional) return ApiUtils.error('Técnico não encontrado', null, 404);
+    if (!professional.supervisorId) {
+      return ApiUtils.error(
+        'Vincule o técnico a um supervisor antes de salvar o contrato',
+        null,
+        400,
+      );
+    }
+
     const client = await prisma.client.findUnique({
       where: { id },
       include: { contracts: { select: { id: true } } },
@@ -59,7 +72,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
               update: {
                 where: { id: contractId },
                 data: {
-                  professionalId: data.professionalId || null,
+                  professionalId: data.professionalId,
                   systemTypes: data.systemTypes || null,
                   ...monthlyVisitSettings(data),
                   frequency: data.frequency || 'MONTHLY',
@@ -70,7 +83,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
             }
           : {
               create: {
-                professionalId: data.professionalId || null,
+                professionalId: data.professionalId,
                 systemTypes: data.systemTypes || 'SDAI',
                 ...monthlyVisitSettings(data),
                 frequency: data.frequency || 'MONTHLY',
