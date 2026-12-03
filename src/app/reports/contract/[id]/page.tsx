@@ -16,6 +16,14 @@ import './print.css';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+function reportTitle(year: number, clientName: string) {
+  const safeName = clientName
+    .replace(/[<>:"/\\|?*\r\n]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `Agenda de Atendimento Técnico ${year} - ${safeName}`;
+}
+
 type ReportRouteProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ year?: string }>;
@@ -43,11 +51,7 @@ export async function generateMetadata(props: ReportRouteProps): Promise<Metadat
     requestedYear && !isNaN(requestedYear)
       ? requestedYear
       : (contract.appointments[0]?.date.getFullYear() ?? new Date().getFullYear());
-  const clientName = contract.client.name
-    .replace(/[<>:"/\\|?*\r\n]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return { title: `Agenda de Atendimento Técnico ${year} - ${clientName}` };
+  return { title: reportTitle(year, contract.client.name) };
 }
 
 interface RowData {
@@ -377,7 +381,7 @@ export default async function ContractReportPage(props: ReportRouteProps) {
 
   return (
     <>
-      <PrintTrigger />
+      <PrintTrigger title={reportTitle(year, contract.client.name)} />
 
       <div className="report-container">
         <div className="abstract-shape">

@@ -1,0 +1,273 @@
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4.5rem) clamp(1rem, 3vw, 2rem) 5rem;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.header h1 {
+  margin: 0.45rem 0 0.55rem;
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+}
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.intro {
+  max-width: 610px;
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.teamLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-card);
+  color: var(--foreground);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.teamLink:hover {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+
+.metric {
+  display: grid;
+  gap: 0.3rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--primary-border-subtle);
+  border-radius: 16px;
+  background: var(--surface-card);
+}
+
+.metric strong {
+  color: var(--primary);
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.metricLabel {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.metricDetail {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.sectionHeading h2 {
+  margin: 0 0 0.25rem;
+  color: var(--foreground);
+  font-size: 1.2rem;
+}
+
+.sectionHeading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--text-muted);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.person,
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.identity {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.identity strong {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity > span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.active {
+  border: 1px solid var(--primary-border-subtle);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+
+.inactive {
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.createButton,
+.revokeButton {
+  min-height: 40px;
+  padding: 0.6rem 0.9rem;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.2s,
+    background 0.2s;
+}
+
+.createButton:hover,
+.revokeButton:hover {
+  transform: translateY(-1px);
+}
+
+.createButton {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #041710;
+}
+
+.revokeButton {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.teamLink:focus-visible,
+.createButton:focus-visible,
+.revokeButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .header,
+  .card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .teamLink {
+    align-self: flex-start;
+  }
+
+  .cardActions {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 440px) {
+  .overview {
+    grid-template-columns: 1fr;
+  }
+
+  .cardActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

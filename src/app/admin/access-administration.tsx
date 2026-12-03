@@ -11,6 +11,8 @@ import { staffApi } from '@/lib/api-client';
 import { canCreateTeamAccess } from '@/lib/constants';
 import type { InternalContact } from '@/types';
 
+import styles from './access-administration.module.css';
+
 export default function AccessAdministration() {
   const { showToast } = useToast();
   const [confirmModal, confirm] = useConfirm();
@@ -54,69 +56,106 @@ export default function AccessAdministration() {
     }
   };
 
-  const eligible = staff.filter((person) => canCreateTeamAccess(person.role));
+  const eligible = staff
+    .filter((person) => canCreateTeamAccess(person.role))
+    .sort((a, b) => Number((a._count?.users ?? 0) > 0) - Number((b._count?.users ?? 0) > 0));
+  const activeCount = eligible.filter((person) => (person._count?.users ?? 0) > 0).length;
+  const pendingCount = eligible.length - activeCount;
 
   return (
-    <main style={{ maxWidth: '1000px', margin: '0 auto', padding: '4rem 2rem' }}>
-      <div className="page-header">
+    <main className={styles.page}>
+      <header className={styles.header}>
         <div>
-          <h1 className="title" style={{ margin: 0 }}>
-            Acessos ao sistema
-          </h1>
-          <p style={{ color: 'var(--text-muted)' }}>
-            Crie ou revogue logins de supervisores e líderes técnicos. Os dados das pessoas ficam em
-            Equipe.
+          <span className={styles.eyebrow}>ADMINISTRAÇÃO / CONTAS</span>
+          <h1 className="title">Acessos ao sistema</h1>
+          <p className={styles.intro}>
+            Controle quem pode entrar no sistema. O cadastro e os dados da pessoa ficam em Equipe.
           </p>
         </div>
-        <Link href="/staff" className="btn-secondary">
-          Abrir cadastro da equipe
+        <Link href="/staff" className={styles.teamLink}>
+          <span aria-hidden="true">↗</span> Ir para Equipe
         </Link>
+      </header>
+
+      <div className={styles.overview} aria-label="Resumo dos acessos">
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>LOGINS ATIVOS</span>
+          <strong>{loading ? '—' : activeCount}</strong>
+          <span className={styles.metricDetail}>Podem acessar a própria equipe</span>
+        </div>
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>SEM LOGIN</span>
+          <strong>{loading ? '—' : pendingCount}</strong>
+          <span className={styles.metricDetail}>Aguardam criação de acesso</span>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gap: '1rem', marginTop: '2rem' }}>
-        {loading && <p>Carregando acessos...</p>}
-        {!loading && eligible.length === 0 && <p>Nenhum supervisor ou líder técnico cadastrado.</p>}
-        {eligible.map((person) => {
-          const hasAccess = (person._count?.users ?? 0) > 0;
-          return (
-            <GlassCard
-              key={person.id}
-              style={{
-                padding: '1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <strong>{person.name}</strong>
-                <p style={{ margin: '0.25rem 0', color: 'var(--text-muted)' }}>
-                  {person.role} · {hasAccess ? 'Login ativo' : 'Sem login'}
-                </p>
-              </div>
-              {hasAccess ? (
-                <button
-                  type="button"
-                  className="btn-icon btn-icon-red"
-                  onClick={() => deleteAccess(person)}
-                >
-                  Revogar login
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn-icon btn-icon-green"
-                  onClick={() => createAccess(person)}
-                >
-                  Criar login
-                </button>
-              )}
-            </GlassCard>
-          );
-        })}
-      </div>
+      <section className={styles.section} aria-labelledby="access-list-title">
+        <div className={styles.sectionHeading}>
+          <div>
+            <h2 id="access-list-title">Supervisores e líderes</h2>
+            <p>Crie um login para permitir o acesso ou revogue um login existente.</p>
+          </div>
+          {!loading && <span className={styles.count}>{eligible.length} pessoas</span>}
+        </div>
+
+        <div className={styles.list}>
+          {loading && <p className={styles.empty}>Carregando acessos...</p>}
+          {!loading && eligible.length === 0 && (
+            <p className={styles.empty}>
+              Nenhum supervisor ou líder técnico cadastrado. Cadastre a pessoa em Equipe para criar
+              um login.
+            </p>
+          )}
+          {eligible.map((person) => {
+            const hasAccess = (person._count?.users ?? 0) > 0;
+            const initials = person.name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0]?.toUpperCase())
+              .join('');
+            return (
+              <GlassCard key={person.id} className={styles.card} hoverable={false}>
+                <div className={styles.person}>
+                  <span className={styles.avatar} aria-hidden="true">
+                    {initials}
+                  </span>
+                  <div className={styles.identity}>
+                    <strong>{person.name}</strong>
+                    <span>{person.role}</span>
+                  </div>
+                </div>
+                <div className={styles.cardActions}>
+                  <span
+                    className={`${styles.status} ${hasAccess ? styles.active : styles.inactive}`}
+                  >
+                    <span className={styles.statusDot} aria-hidden="true" />
+                    {hasAccess ? 'Login ativo' : 'Sem login'}
+                  </span>
+                  {hasAccess ? (
+                    <button
+                      type="button"
+                      className={styles.revokeButton}
+                      onClick={() => deleteAccess(person)}
+                    >
+                      Revogar login
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.createButton}
+                      onClick={() => createAccess(person)}
+                    >
+                      Criar login
+                    </button>
+                  )}
+                </div>
+              </GlassCard>
+            );
+          })}
+        </div>
+      </section>
 
       {selected && (
         <CreateAccessModal
