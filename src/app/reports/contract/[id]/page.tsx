@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound, redirect } from 'next/navigation';
 
@@ -14,6 +15,40 @@ import './print.css';
 // Relatório sempre fresco: evita browser servir versão stale com nome desatualizado.
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+type ReportRouteProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ year?: string }>;
+};
+
+export async function generateMetadata(props: ReportRouteProps): Promise<Metadata> {
+  const [params, searchParams, result] = await Promise.all([
+    props.params,
+    props.searchParams,
+    requireAuthWithScope(),
+  ]);
+  if ('error' in result) return { title: 'Agenda de Atendimento Técnico' };
+
+  const contract = await prisma.contract.findUnique({
+    where: { id: params.id, professional: professionalScopeWhere(result.auth) },
+    select: {
+      client: { select: { name: true } },
+      appointments: { select: { date: true }, orderBy: { date: 'desc' }, take: 1 },
+    },
+  });
+  if (!contract) return { title: 'Agenda de Atendimento Técnico' };
+
+  const requestedYear = searchParams.year ? parseInt(searchParams.year) : null;
+  const year =
+    requestedYear && !isNaN(requestedYear)
+      ? requestedYear
+      : (contract.appointments[0]?.date.getFullYear() ?? new Date().getFullYear());
+  const clientName = contract.client.name
+    .replace(/[<>:"/\\|?*\r\n]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { title: `Agenda de Atendimento Técnico ${year} - ${clientName}` };
+}
 
 interface RowData {
   date: string;
@@ -91,10 +126,7 @@ function normalizeContactName(name: string) {
   return name.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export default async function ContractReportPage(props: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ year?: string }>;
-}) {
+export default async function ContractReportPage(props: ReportRouteProps) {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const yearParam = searchParams.year ? parseInt(searchParams.year) : null;

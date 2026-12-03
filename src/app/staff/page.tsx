@@ -1,8 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 
-import CreateAccessModal from '@/components/staff/create-access-modal';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -10,7 +10,6 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { staffApi } from '@/lib/api-client';
 import {
-  canCreateTeamAccess,
   EMAIL_DOMAIN,
   ESCALATION_ROLES,
   MAINT_ROLES,
@@ -62,16 +61,14 @@ function StaffItem({
   onEdit,
   onDelete,
   canEdit,
-  onCreateAccess,
-  onDeleteAccess,
+  showAccessLink,
 }: {
   s: StaffMember;
   index: number;
   onEdit: (s: StaffMember) => void;
   onDelete?: (s: StaffMember) => void;
   canEdit: boolean;
-  onCreateAccess?: (s: StaffMember) => void;
-  onDeleteAccess?: (s: StaffMember) => void;
+  showAccessLink?: boolean;
 }) {
   const hasAccess = (s._count?.users ?? 0) > 0;
   const initials = s.name
@@ -142,7 +139,8 @@ function StaffItem({
                 {s.name}
               </strong>
               <Badge variant="primary">{s.role}</Badge>
-              {hasAccess && <Badge variant="outline">Acesso cadastrado</Badge>}
+              {hasAccess && <Badge variant="outline">Login ativo</Badge>}
+              {hasAccess && showAccessLink && <Link href="/admin">Gerenciar login</Link>}
             </div>
             <div
               className="info-row-mobile"
@@ -193,27 +191,6 @@ function StaffItem({
 
         {canEdit && (
           <div className="card-actions">
-            {onCreateAccess && !hasAccess && (
-              <button
-                type="button"
-                onClick={() => onCreateAccess(s)}
-                className="btn-icon btn-icon-green"
-              >
-                <span aria-hidden="true" style={{ fontSize: '1.1rem' }}>
-                  🔑
-                </span>
-                Criar acesso
-              </button>
-            )}
-            {onDeleteAccess && hasAccess && (
-              <button
-                type="button"
-                onClick={() => onDeleteAccess(s)}
-                className="btn-icon btn-icon-red"
-              >
-                Remover acesso
-              </button>
-            )}
             <button onClick={() => onEdit(s)} className="btn-icon btn-icon-orange">
               <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
             </button>
@@ -248,7 +225,6 @@ export default function StaffPage() {
   const [phone, setPhone] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [accessContact, setAccessContact] = useState<StaffMember | null>(null);
   const staffFormId = 'staff-form';
   const [originalEmailPrefix, originalEmailDomain] = originalEmail.split('@');
   const emailDomain = (emailPrefix === originalEmailPrefix && originalEmailDomain) || EMAIL_DOMAIN;
@@ -342,44 +318,18 @@ export default function StaffPage() {
   };
 
   const handleDelete = async (member: StaffMember) => {
-    const hasAccess = (member._count?.users ?? 0) > 0;
     const ok = await confirm({
       title: 'Excluir integrante',
-      message: hasAccess
-        ? `Excluir ${member.name} e remover o acesso vinculado? Técnicos vinculados ficarão sem responsável direto.`
-        : `Tem certeza que deseja excluir '${member.name}'?`,
+      message: `Tem certeza que deseja excluir '${member.name}'?`,
     });
     if (!ok) return;
-    const res = await staffApi.delete(member.id, hasAccess);
+    const res = await staffApi.delete(member.id);
     if (res.ok) {
       setStaff((current) => current.filter(({ id }) => id !== member.id));
       carregarDados();
       showToast('Contato excluído com sucesso');
     } else {
       showToast(res.error || 'Erro ao excluir integrante', 'error');
-    }
-  };
-
-  const openAccessForm = async (member: StaffMember) => {
-    const res = await staffApi.getById(member.id);
-    if (res.data) setAccessContact(res.data);
-    else showToast(res.error || 'Erro ao carregar integrante', 'error');
-  };
-
-  const handleDeleteAccess = async (member: StaffMember) => {
-    const ok = await confirm({
-      title: 'Remover acesso',
-      message: `Remover o login de ${member.name}? O cadastro e os vínculos da equipe serão mantidos.`,
-    });
-    if (!ok) return;
-    const res = await staffApi.deleteAccess(member.id);
-    if (res.ok) {
-      setStaff((current) =>
-        current.map((s) => (s.id === member.id ? { ...s, _count: { users: 0 } } : s)),
-      );
-      showToast('Acesso removido com sucesso');
-    } else {
-      showToast(res.error || 'Erro ao remover acesso', 'error');
     }
   };
 
@@ -416,7 +366,7 @@ export default function StaffPage() {
             }}
             className="btn-primary"
           >
-            + Novo Integrante
+            + Novo contato da equipe
           </button>
         )}
       </div>
@@ -424,7 +374,7 @@ export default function StaffPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={resetForm}
-        title={editingId ? 'Editar Integrante' : 'Novo Integrante'}
+        title={editingId ? 'Editar contato da equipe' : 'Novo contato da equipe'}
         footer={
           <>
             <button type="submit" form={staffFormId} className="btn-primary" style={{ flex: 1 }}>
@@ -517,20 +467,6 @@ export default function StaffPage() {
         </form>
       </Modal>
 
-      {accessContact && isMaster && (
-        <CreateAccessModal
-          contact={accessContact}
-          onClose={() => setAccessContact(null)}
-          onCreated={(id) =>
-            setStaff((current) =>
-              current.map((member) =>
-                member.id === id ? { ...member, _count: { users: 1 } } : member,
-              ),
-            )
-          }
-        />
-      )}
-
       <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
         <section>
           <SectionHeader icon="🛠️" label="Manutenção de Sistemas" />
@@ -547,15 +483,12 @@ export default function StaffPage() {
                   index={i}
                   onEdit={handleEdit}
                   onDelete={
-                    isAdmin && s.id !== myContactId && (isMaster || !(s._count?.users ?? 0))
+                    isAdmin && s.id !== myContactId && !(s._count?.users ?? 0)
                       ? handleDelete
                       : undefined
                   }
                   canEdit={isAdmin || s.id === myContactId}
-                  onCreateAccess={
-                    isMaster && canCreateTeamAccess(s.role) ? openAccessForm : undefined
-                  }
-                  onDeleteAccess={isMaster ? handleDeleteAccess : undefined}
+                  showAccessLink={isMaster}
                 />
               ))}
             </ul>
@@ -576,11 +509,12 @@ export default function StaffPage() {
                   index={i + maintGroup.length}
                   onEdit={handleEdit}
                   onDelete={
-                    isAdmin && s.id !== myContactId && (isMaster || !(s._count?.users ?? 0))
+                    isAdmin && s.id !== myContactId && !(s._count?.users ?? 0)
                       ? handleDelete
                       : undefined
                   }
                   canEdit={isAdmin || s.id === myContactId}
+                  showAccessLink={isMaster}
                 />
               ))}
             </ul>

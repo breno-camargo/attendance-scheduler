@@ -37,8 +37,8 @@ export default function AccessAdministration() {
 
   const deleteAccess = async (contact: InternalContact) => {
     const confirmed = await confirm({
-      title: 'Remover acesso',
-      message: `Remover o login de ${contact.name}? O cadastro e os vínculos da equipe serão mantidos.`,
+      title: 'Revogar login',
+      message: `Revogar o login de ${contact.name}? A pessoa continuará cadastrada na Equipe, mas não poderá entrar no sistema.`,
     });
     if (!confirmed) return;
     const result = await staffApi.deleteAccess(contact.id);
@@ -48,9 +48,9 @@ export default function AccessAdministration() {
           person.id === contact.id ? { ...person, _count: { users: 0 } } : person,
         ),
       );
-      showToast('Acesso removido com sucesso');
+      showToast('Login revogado com sucesso');
     } else {
-      showToast(result.error || 'Erro ao remover acesso', 'error');
+      showToast(result.error || 'Erro ao revogar login', 'error');
     }
   };
 
@@ -61,14 +61,15 @@ export default function AccessAdministration() {
       <div className="page-header">
         <div>
           <h1 className="title" style={{ margin: 0 }}>
-            Administração
+            Acessos ao sistema
           </h1>
           <p style={{ color: 'var(--text-muted)' }}>
-            Gerencie os acessos de supervisores e líderes técnicos.
+            Crie ou revogue logins de supervisores e líderes técnicos. Os dados das pessoas ficam em
+            Equipe.
           </p>
         </div>
         <Link href="/staff" className="btn-secondary">
-          Cadastrar integrante
+          Abrir cadastro da equipe
         </Link>
       </div>
 
@@ -92,7 +93,7 @@ export default function AccessAdministration() {
               <div>
                 <strong>{person.name}</strong>
                 <p style={{ margin: '0.25rem 0', color: 'var(--text-muted)' }}>
-                  {person.role} · {hasAccess ? 'Acesso ativo' : 'Sem acesso'}
+                  {person.role} · {hasAccess ? 'Login ativo' : 'Sem login'}
                 </p>
               </div>
               {hasAccess ? (
@@ -101,7 +102,7 @@ export default function AccessAdministration() {
                   className="btn-icon btn-icon-red"
                   onClick={() => deleteAccess(person)}
                 >
-                  Remover acesso
+                  Revogar login
                 </button>
               ) : (
                 <button
@@ -109,7 +110,7 @@ export default function AccessAdministration() {
                   className="btn-icon btn-icon-green"
                   onClick={() => createAccess(person)}
                 >
-                  Criar acesso
+                  Criar login
                 </button>
               )}
             </GlassCard>
