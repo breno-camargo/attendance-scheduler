@@ -73,7 +73,6 @@ interface TableRow {
 }
 
 const VISITS_PER_PAGE = 120;
-const MIN_VISIT_TABLE_ROWS = 52;
 
 function renderVisitsTable(tableRows: TableRow[]) {
   return (
@@ -92,10 +91,7 @@ function renderVisitsTable(tableRows: TableRow[]) {
           const isT2 = row.item2.isTeste;
 
           return (
-            <tr
-              key={idx}
-              className={!row.item1.date && !row.item2.date ? 'blank-visit-row' : undefined}
-            >
+            <tr key={idx}>
               <td>
                 {isT1 ? <span style={{ color: '#ef4444' }}>{row.item1.date}</span> : row.item1.date}
               </td>
@@ -264,8 +260,7 @@ export default async function ContractReportPage(props: ReportRouteProps) {
       const offset = pageIndex * VISITS_PER_PAGE;
       const appointments = filteredAppointments.slice(offset, offset + VISITS_PER_PAGE);
       const visitRows = Math.ceil(appointments.length / 2);
-      const totalRows = visitRows >= 45 ? visitRows : Math.max(MIN_VISIT_TABLE_ROWS, visitRows);
-      const tableRows = Array.from({ length: totalRows }, (_, i) => ({
+      const tableRows = Array.from({ length: visitRows }, (_, i) => ({
         item1: getRowData(i < visitRows ? appointments[i] : undefined, offset + i + 1),
         item2: getRowData(appointments[i + visitRows], offset + i + visitRows + 1),
       }));
