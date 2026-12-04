@@ -80,8 +80,8 @@ export default function ReportContactTables({
               style={{
                 fontWeight: 800,
                 verticalAlign: 'middle',
-                background: '#f8fafc',
-                border: '1px solid #cbd5e1',
+                background: '#e6f2ed',
+                border: '1px solid #94a3b8',
               }}
             >
               CompaSSS
@@ -152,8 +152,8 @@ export default function ReportContactTables({
                     style={{
                       fontWeight: 800,
                       verticalAlign: 'middle',
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
+                      background: '#e6f2ed',
+                      border: '1px solid #94a3b8',
                     }}
                   >
                     {row.contact}
@@ -165,8 +165,8 @@ export default function ReportContactTables({
                     style={{
                       fontWeight: 800,
                       verticalAlign: 'middle',
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
+                      background: '#e6f2ed',
+                      border: '1px solid #94a3b8',
                     }}
                   >
                     CompaSSS

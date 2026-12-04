@@ -22,15 +22,15 @@
   min-height: 42px;
   border: 0;
   border-radius: 9px;
-  background: #087c5a;
+  background: #008c3f;
   color: #fff;
   font-size: 0.83rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .printButton:hover {
-  background: #066a4c;
+  background: #006b32;
 }
 
 .detailsToggle {
