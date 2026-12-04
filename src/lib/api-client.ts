@@ -135,6 +135,28 @@ async function cachedGet<T>(url: string, opts: CacheOptions): Promise<ApiResult<
 // Invalida todas as entradas que carregam qualquer uma das tags passadas.
 // Incrementa a versão global pra neutralizar GETs em voo (que não escrevem
 // no cache ao resolver se a versão mudou). Chamado por mutations ok.
+async function cachedGetAll<T extends { name: string }>(
+  url: string,
+  opts: CacheOptions,
+  sortByName = false,
+): Promise<ApiResult<T[]>> {
+  const pageSize = 200;
+  const items: T[] = [];
+  for (let page = 1; page <= 1000; page++) {
+    const separator = url.includes('?') ? '&' : '?';
+    const result = await cachedGet<T[]>(`${url}${separator}page=${page}&limit=${pageSize}`, opts);
+    if (!result.ok || !result.data) return result;
+    items.push(...result.data);
+    if (result.data.length < pageSize) {
+      if (sortByName) {
+        items.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }));
+      }
+      return { ...result, data: items };
+    }
+  }
+  return { data: null, error: 'Limite de páginas excedido', status: 0, ok: false };
+}
+
 function invalidateTags(tagsToBust: readonly string[]): void {
   cacheVersion++;
   const set = new Set(tagsToBust);
@@ -193,9 +215,11 @@ function del<T = void>(url: string): Promise<ApiResult<T>> {
 // - create não toca schedule mas mantemos a tag por consistência/safety
 export const clientsApi = {
   list: (year?: number) =>
-    cachedGet<Client[]>(year === undefined ? '/api/clients' : `/api/clients?year=${year}`, {
-      tags: year === undefined ? ['clients'] : ['clients', 'schedule'],
-    }),
+    cachedGetAll<Client>(
+      year === undefined ? '/api/clients' : `/api/clients?year=${year}`,
+      { tags: year === undefined ? ['clients'] : ['clients', 'schedule'] },
+      true,
+    ),
   create: (data: Record<string, unknown>) =>
     withInvalidation(() => post<Client>('/api/clients', data), ['clients', 'stats', 'schedule']),
   update: (id: string, data: Record<string, unknown>) =>
@@ -212,7 +236,7 @@ export const clientsApi = {
 // - create pode vincular contracts via contractIds
 // - delete cascata contratos/agendamentos
 export const professionalsApi = {
-  list: () => cachedGet<Professional[]>('/api/professionals', { tags: ['professionals'] }),
+  list: () => cachedGetAll<Professional>('/api/professionals', { tags: ['professionals'] }, true),
   getById: (id: string) =>
     cachedGet<Professional>(`/api/professionals/${id}`, { tags: ['professionals'] }),
   create: (data: Record<string, unknown>) =>
@@ -243,7 +267,7 @@ export const holidaysApi = {
 };
 
 export const staffApi = {
-  list: () => cachedGet<InternalContact[]>('/api/internal-contacts', { tags: ['staff'] }),
+  list: () => cachedGetAll<InternalContact>('/api/internal-contacts', { tags: ['staff'] }),
   getById: (id: string) =>
     cachedGet<InternalContact>(`/api/internal-contacts/${id}`, { tags: ['staff'] }),
   createAccess: (id: string) =>

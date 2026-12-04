@@ -52,6 +52,7 @@ export async function GET(request: Request) {
         },
       },
       // orderBy via localeCompare abaixo — Postgres default é case-sensitive e não trata acentos
+      orderBy: { id: 'asc' },
       skip,
       take,
     });

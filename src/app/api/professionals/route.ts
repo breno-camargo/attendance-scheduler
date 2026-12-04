@@ -31,6 +31,7 @@ export async function GET(request: Request) {
       where: professionalScopeWhere(auth),
       include: { supervisor: { select: { id: true, name: true, role: true } } },
       // orderBy via localeCompare abaixo — Postgres default é case-sensitive e não trata acentos
+      orderBy: { id: 'asc' },
       skip,
       take,
     });

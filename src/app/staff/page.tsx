@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { staffApi } from '@/lib/api-client';
 import {
+  canCreateTeamAccess,
   EMAIL_DOMAIN,
   ESCALATION_ROLES,
   MAINT_ROLES,
@@ -139,8 +140,11 @@ function StaffItem({
                 {s.name}
               </strong>
               <Badge variant="primary">{s.role}</Badge>
-              {hasAccess && <Badge variant="outline">Login ativo</Badge>}
-              {hasAccess && showAccessLink && <Link href="/admin">Gerenciar login</Link>}
+              {showAccessLink && canCreateTeamAccess(s.role) && (
+                <Badge variant={hasAccess ? 'outline' : 'secondary'}>
+                  {hasAccess ? 'Login ativo' : 'Sem login'}
+                </Badge>
+              )}
             </div>
             <div
               className="info-row-mobile"
@@ -191,6 +195,14 @@ function StaffItem({
 
         {canEdit && (
           <div className="card-actions">
+            {showAccessLink && canCreateTeamAccess(s.role) && (
+              <Link href="/admin" className="btn-icon btn-icon-green">
+                <span aria-hidden="true" style={{ fontSize: '1.1rem' }}>
+                  🔑
+                </span>
+                {hasAccess ? 'Gerenciar acesso' : 'Criar acesso'}
+              </Link>
+            )}
             <button onClick={() => onEdit(s)} className="btn-icon btn-icon-orange">
               <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
             </button>
