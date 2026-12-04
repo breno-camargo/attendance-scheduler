@@ -13,7 +13,6 @@ import { useToast } from '@/components/ui/toast';
 import { professionalsApi, holidaysApi, clientsApi, scheduleApi } from '@/lib/api-client';
 import { contractColorMap, fallbackVisitColor } from '@/lib/calendar-colors';
 import { toDateKey } from '@/lib/date-utils';
-import { parseSystemTypes } from '@/lib/formatting';
 import { getHolidaysForYear } from '@/lib/holidays';
 import type { Appointment, Professional, Client, SchedulePreviewData } from '@/types';
 
@@ -113,15 +112,12 @@ export default function CalendarPage() {
       if (!id || reportsByContract.has(id)) continue;
 
       const client = linkedClients.find((candidate) => candidate.id === appointment.client?.id);
-      const systems = parseSystemTypes(
-        client?.contracts?.find((contract) => contract.id === id)?.systemTypes,
-      );
       const clientName = appointment.client?.name || client?.name || 'Relatório de contrato';
       reportsByContract.set(id, {
         contractId: id,
         clientName,
         href: `/reports/contract/${id}?year=${year}`,
-        label: systems.length ? `${clientName} (${systems.join(', ')})` : clientName,
+        label: clientName,
       });
     }
     return [...reportsByContract.values()];
