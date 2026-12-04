@@ -243,14 +243,15 @@ describe('POST /api/schedule/generate — estado inválido', () => {
 // ---------------------------------------------------------------------------
 
 describe('POST /api/schedule/generate — persistência', () => {
-  it('deleta só a agenda do ano alvo (técnico OU contratos), preservando outros anos', async () => {
+  it('substitui o ano alvo e remove anos anteriores só do técnico escolhido', async () => {
     const prof = makeProfessional([{ frequency: 'ANNUAL', systemTypes: 'CFTV' }]);
     prismaMock.professional.findUnique.mockResolvedValue(prof as any);
 
     const { deleteManyArgs } = await runGenerate({ professionalId: VALID_PROF_ID, year: 2027 });
 
     expect(prismaMock.$transaction).toHaveBeenCalled();
-    expect(prismaMock.appointment.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.appointment.count).not.toHaveBeenCalled();
+    expect(prismaMock.appointment.deleteMany).toHaveBeenCalledTimes(2);
     expect(prismaMock.appointment.createMany).toHaveBeenCalledTimes(1);
     expect(deleteManyArgs.where.OR).toContainEqual({ professionalId: prof.id });
     expect(deleteManyArgs.where.OR).toContainEqual({
@@ -260,6 +261,31 @@ describe('POST /api/schedule/generate — persistência', () => {
     expect(deleteManyArgs.where.date).toEqual({
       gte: new Date(Date.UTC(2027, 0, 1)),
       lt: new Date(Date.UTC(2028, 0, 1)),
+    });
+    expect(prismaMock.appointment.deleteMany.mock.calls[1][0]).toEqual({
+      where: {
+        professionalId: prof.id,
+        date: { lt: new Date(Date.UTC(2027, 0, 1)) },
+      },
+    });
+  });
+
+  it('registra e retorna a quantidade de visitas antigas removidas', async () => {
+    prismaMock.professional.findUnique.mockResolvedValue(
+      makeProfessional([{ frequency: 'ANNUAL', systemTypes: 'CFTV' }]) as any,
+    );
+    prismaMock.appointment.deleteMany
+      .mockResolvedValueOnce({ count: 4 })
+      .mockResolvedValueOnce({ count: 28 });
+
+    const { responseBody } = await runGenerate({ professionalId: VALID_PROF_ID, year: 2028 });
+
+    expect(responseBody.pastDeletedCount).toBe(28);
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'SCHEDULE_OLD_YEARS_CLEARED',
+        entityId: VALID_PROF_ID,
+      }),
     });
   });
 
@@ -278,7 +304,7 @@ describe('POST /api/schedule/generate — persistência', () => {
     prismaMock.professional.findUnique.mockResolvedValue(
       makeProfessional([{ frequency: 'MONTHLY', systemTypes: 'CFTV', visitsPerMonth: 1 }]) as any,
     );
-    prismaMock.appointment.count.mockResolvedValue(7);
+    prismaMock.appointment.deleteMany.mockResolvedValueOnce({ count: 7 });
     mockGetServerSession.mockResolvedValueOnce({
       user: { id: 'user-42', name: 'Admin' },
     });
@@ -323,7 +349,7 @@ describe('POST /api/schedule/generate — persistência', () => {
     prismaMock.professional.findUnique.mockResolvedValue(
       makeProfessional([{ frequency: 'MONTHLY', systemTypes: 'CFTV', visitsPerMonth: 1 }]) as any,
     );
-    prismaMock.appointment.count.mockResolvedValue(9);
+    prismaMock.appointment.deleteMany.mockResolvedValueOnce({ count: 9 });
     await runGenerate();
     expect(mockAudit).toHaveBeenCalledWith(
       expect.objectContaining({

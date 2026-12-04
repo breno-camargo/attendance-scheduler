@@ -68,7 +68,14 @@ export async function POST(request: Request) {
       return ApiUtils.error(generation.message, null, 404);
     }
 
-    const { appointments, contractCount, existingCount, contracts, algorithmWarnings } = generation;
+    const {
+      appointments,
+      contractCount,
+      existingCount,
+      pastAppointmentsCount,
+      contracts,
+      algorithmWarnings,
+    } = generation;
     const { byType, byMonth } = summarize(appointments);
     // Tier A (configuração) + Tier B (execução do algoritmo) — mesmo shape,
     // UI renderiza uniforme.
@@ -78,6 +85,7 @@ export async function POST(request: Request) {
       count: appointments.length,
       contractCount,
       existingCount,
+      pastAppointmentsCount,
       byType,
       byMonth,
       appointments,
