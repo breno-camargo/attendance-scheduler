@@ -1,9 +1,34 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, clientsApi } from '@/lib/api-client';
 
 beforeEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('paginated list', () => {
+  it('loads clients beyond the first 200 records', async () => {
+    const firstPage = Array.from({ length: 200 }, (_, index) => ({
+      id: `${index}`,
+      name: `Cliente ${index}`,
+    }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: true,
+          status: 200,
+          json: async () =>
+            String(url).includes('page=2') ? [{ id: '200', name: 'Cliente 200' }] : firstPage,
+        }) as Response,
+    );
+
+    const result = await clientsApi.list(2099);
+
+    expect(result.ok).toBe(true);
+    expect(result.data).toHaveLength(201);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain('page=2&limit=200');
+  });
 });
 
 describe('apiFetch', () => {
