@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
+import styles from './print-trigger.module.css';
+
 export default function PrintTrigger({ title }: { title: string }) {
+  const [showDetails, setShowDetails] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const filename = `${title}.pdf`;
 
   useEffect(() => {
@@ -15,80 +19,86 @@ export default function PrintTrigger({ title }: { title: string }) {
     return () => window.removeEventListener('beforeprint', updatePrintTitle);
   }, [title]);
 
-  const print = async () => {
-    document.title = title;
+  const copyName = async () => {
     try {
       await navigator.clipboard.writeText(filename);
+      setCopied(true);
       setCopyFailed(false);
     } catch {
+      setCopied(false);
       setCopyFailed(true);
+      setShowDetails(true);
     }
+  };
+
+  const print = async () => {
+    document.title = title;
+    await copyName();
     window.print();
   };
 
   return (
-    <div
-      className="no-print"
-      style={{
-        position: 'fixed',
-        bottom: '1.5rem',
-        right: '1.5rem',
-        width: 'min(340px, calc(100vw - 3rem))',
-        padding: '1rem',
-        borderRadius: '14px',
-        background: '#fff',
-        border: '1px solid #dbe4e8',
-        color: '#172b38',
-        zIndex: 1000,
-        boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
-      }}
-    >
-      <strong style={{ display: 'block', fontSize: '0.8rem', marginBottom: '0.35rem' }}>
-        Nome do PDF
-      </strong>
-      <input
-        aria-label="Nome sugerido para o PDF"
-        readOnly
-        value={filename}
-        onFocus={(event) => event.currentTarget.select()}
-        style={{
-          width: '100%',
-          boxSizing: 'border-box',
-          padding: '0.5rem',
-          border: '1px solid #cbd5e1',
-          borderRadius: '7px',
-          color: '#172b38',
-          background: '#f8fafc',
-          fontSize: '0.76rem',
-        }}
-      />
-      <p style={{ margin: '0.55rem 0 0.75rem', fontSize: '0.72rem', lineHeight: 1.4 }}>
-        Para o nome vir preenchido, escolha “Salvar como PDF” no Brave. Se usar “Microsoft Print to
-        PDF”, cole o nome com Ctrl+V no campo Nome.
-      </p>
+    <aside className={`no-print ${styles.panel}`} aria-label="Opções de impressão">
       <button
         type="button"
         onClick={print}
-        style={{
-          width: '100%',
-          padding: '0.7rem 1rem',
-          borderRadius: '8px',
-          border: 'none',
-          background: '#2563eb',
-          color: '#fff',
-          cursor: 'pointer',
-          fontSize: '0.9rem',
-          fontWeight: 700,
-        }}
+        className={styles.printButton}
         aria-label="Imprimir relatório"
       >
-        Copiar nome e imprimir
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+          <path d="M6 14h12v7H6z" />
+        </svg>
+        Imprimir ou salvar PDF
       </button>
-      {copyFailed && (
-        <p role="status" style={{ margin: '0.5rem 0 0', fontSize: '0.72rem', color: '#b91c1c' }}>
-          Não foi possível copiar automaticamente. Selecione o nome acima para copiar.
-        </p>
+      <button
+        type="button"
+        className={styles.detailsToggle}
+        onClick={() => setShowDetails((open) => !open)}
+        aria-expanded={showDetails}
+        aria-controls="print-file-details"
+      >
+        Nome do arquivo <span aria-hidden="true">{showDetails ? '⌃' : '⌄'}</span>
+      </button>
+      {showDetails && (
+        <div id="print-file-details" className={styles.details}>
+          <div className={styles.filenameRow}>
+            <input
+              aria-label="Nome sugerido para o PDF"
+              readOnly
+              value={filename}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <button
+              type="button"
+              onClick={copyName}
+              aria-label="Copiar nome do PDF"
+              title="Copiar nome"
+            >
+              Copiar
+            </button>
+          </div>
+          <p>
+            “Salvar como PDF” costuma preencher o nome. Com “Microsoft Print to PDF”, cole no campo
+            Nome com Ctrl+V.
+          </p>
+        </div>
       )}
-    </div>
+      <span className={styles.status} role="status">
+        {copyFailed
+          ? 'Selecione o nome acima para copiar.'
+          : copied
+            ? 'Nome copiado para colar com Ctrl+V.'
+            : 'O nome será copiado ao imprimir.'}
+      </span>
+    </aside>
   );
 }

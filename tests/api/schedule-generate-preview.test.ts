@@ -250,6 +250,25 @@ describe('POST /api/schedule/generate/preview — resumo', () => {
       },
     });
   });
+
+  it('informa separadamente quantas visitas anteriores serão apagadas', async () => {
+    prismaMock.professional.findUnique.mockResolvedValue(
+      makeProfessional([{ frequency: 'ANNUAL', systemTypes: 'CFTV' }]) as any,
+    );
+    prismaMock.appointment.count.mockResolvedValueOnce(3).mockResolvedValueOnce(28);
+
+    const { responseBody } = await runPreview({ professionalId: VALID_PROF_ID, year: 2028 });
+
+    expect(responseBody.existingCount).toBe(3);
+    expect(responseBody.pastAppointmentsCount).toBe(28);
+    expect(prismaMock.appointment.count.mock.calls[1][0]).toEqual({
+      where: {
+        professionalId: VALID_PROF_ID,
+        date: { lt: new Date(Date.UTC(2028, 0, 1)) },
+      },
+    });
+    expect(prismaMock.appointment.deleteMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/schedule/generate/preview — warnings', () => {

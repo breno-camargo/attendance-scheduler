@@ -25,6 +25,8 @@ export interface ScheduleGenerationResult {
   // do ano). Permite ao preview dizer "serão substituídos X" honestamente
   // e ao audit registrar "substituiu X, criou Y".
   existingCount: number;
+  // Visitas do próprio técnico anteriores ao ano alvo, removidas após gerar.
+  pastAppointmentsCount: number;
   // Contratos carregados, em shape mínimo pra quem quiser computar warnings
   // (só o /preview usa). /generate ignora. Deixar a computação fora do serviço
   // evita acoplar o generate a informação só útil antes da confirmação.
@@ -56,6 +58,7 @@ export async function findScheduleHoliday(date: Date) {
 export async function runScheduleGeneration(
   professionalId: string,
   year: number,
+  options: { countExisting?: boolean } = {},
 ): Promise<ScheduleGenerationResult | ScheduleGenerationError> {
   const professional = await prisma.professional.findUnique({
     where: { id: professionalId },
@@ -97,15 +100,21 @@ export async function runScheduleGeneration(
   const contractCount = new Set(appointments.map((a) => a.contractId)).size;
 
   // Mesmo escopo do deleteMany do /generate — fora isso, existingCount mentiria.
-  const existingCount = await prisma.appointment.count({
-    where: {
-      OR: [{ professionalId: professional.id }, { contractId: { in: contractIds } }],
-      date: {
-        gte: new Date(Date.UTC(year, 0, 1)),
-        lt: new Date(Date.UTC(year + 1, 0, 1)),
-      },
-    },
-  });
+  const yearStart = new Date(Date.UTC(year, 0, 1));
+  const [existingCount, pastAppointmentsCount] =
+    options.countExisting === false
+      ? [0, 0]
+      : await Promise.all([
+          prisma.appointment.count({
+            where: {
+              OR: [{ professionalId: professional.id }, { contractId: { in: contractIds } }],
+              date: { gte: yearStart, lt: new Date(Date.UTC(year + 1, 0, 1)) },
+            },
+          }),
+          prisma.appointment.count({
+            where: { professionalId: professional.id, date: { lt: yearStart } },
+          }),
+        ]);
 
   return {
     appointments,
@@ -113,6 +122,7 @@ export async function runScheduleGeneration(
     professionalId: professional.id,
     contractIds,
     existingCount,
+    pastAppointmentsCount,
     contracts: professional.contracts,
     algorithmWarnings,
   };

@@ -9,8 +9,7 @@ interface SchedulePreviewModalProps {
   isOpen: boolean;
   preview: SchedulePreviewData | null;
   year: number;
-  // Anos em que o técnico já tem agenda (asc). Usado pra informar que os outros
-  // anos não são afetados quando /generate roda só no ano alvo.
+  // Anos em que o técnico já tem agenda (asc), para explicar a retenção.
   existingYears: number[];
   loading: boolean;
   onConfirm: () => void;
@@ -80,19 +79,21 @@ export default function SchedulePreviewModal({
 
   if (!isOpen || typeof document === 'undefined' || !preview) return null;
 
-  const otherYears = existingYears.filter((y) => y !== year);
-  const isDestructive = preview.existingCount > 0;
+  const futureYears = existingYears.filter((y) => y > year);
+  const isDestructive = preview.existingCount > 0 || preview.pastAppointmentsCount > 0;
   const delta = preview.count - preview.existingCount;
   const deltaLabel = delta > 0 ? `+${delta}` : String(delta);
 
   const primaryMessage = isDestructive
     ? `Substituição de agenda: ${preview.existingCount} → ${preview.count} (${deltaLabel})`
-    : 'Nenhum atendimento existente será substituído.';
+    : 'Nenhum atendimento deste ano será substituído.';
 
-  const otherYearsNote =
-    otherYears.length > 0
-      ? `Outros anos detectados: ${otherYears.join(', ')}. Eles não serão afetados.`
+  const pastYearsNote =
+    preview.pastAppointmentsCount > 0
+      ? `${preview.pastAppointmentsCount} atendimento(s) deste técnico anteriores a ${year} serão excluídos. Os PDFs antigos deixarão de mostrar essas visitas.`
       : null;
+  const futureYearsNote =
+    futureYears.length > 0 ? `Agendas futuras (${futureYears.join(', ')}) serão mantidas.` : null;
 
   return createPortal(
     <div
@@ -176,9 +177,14 @@ export default function SchedulePreviewModal({
             }}
           >
             <div>{primaryMessage}</div>
-            {otherYearsNote && (
+            {pastYearsNote && (
+              <div style={{ marginTop: '0.4rem', fontWeight: 700, color: '#f97316' }}>
+                {pastYearsNote}
+              </div>
+            )}
+            {futureYearsNote && (
               <div style={{ marginTop: '0.4rem', color: 'var(--text-muted)' }}>
-                {otherYearsNote}
+                {futureYearsNote}
               </div>
             )}
           </div>

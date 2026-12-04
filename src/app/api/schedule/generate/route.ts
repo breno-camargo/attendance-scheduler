@@ -50,12 +50,12 @@ export async function POST(request: Request) {
     const scopeError = await requireProfessionalInScope(auth, professionalId);
     if (scopeError) return scopeError;
 
-    const generation = await runScheduleGeneration(professionalId, year);
+    const generation = await runScheduleGeneration(professionalId, year, { countExisting: false });
     if (isGenerationError(generation)) {
       return ApiUtils.error(generation.message, null, 404);
     }
 
-    const { appointments, contractCount, contractIds, existingCount } = generation;
+    const { appointments, contractCount, contractIds } = generation;
     const appointmentsToCreate = appointments.map((a) => ({
       ...a,
       professionalId: generation.professionalId,
@@ -70,25 +70,50 @@ export async function POST(request: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       // Apaga a agenda do ano alvo: appointments do profissional OU de contratos
-      // atuais dele (cobre reassociação recente), mas só dentro do intervalo do
-      // ano — outros anos ficam preservados.
-      await tx.appointment.deleteMany({
+      // atuais dele (cobre reassociação recente), dentro do ano alvo.
+      const currentDeleted = await tx.appointment.deleteMany({
         where: {
           OR: [{ professionalId: generation.professionalId }, { contractId: { in: contractIds } }],
           date: { gte: yearStart, lt: yearEnd },
         },
       });
 
+      // Retém o ano gerado e os futuros; remove apenas anos anteriores deste técnico.
+      const pastDeleted = await tx.appointment.deleteMany({
+        where: {
+          professionalId: generation.professionalId,
+          date: { lt: yearStart },
+        },
+      });
+
       // createMany em vez de loop — a primeira versão criava um por um e
       // demorava ~8s pra 400 agendamentos. Com batch caiu pra <1s
       await tx.appointment.createMany({ data: appointmentsToCreate });
-      return appointmentsToCreate;
+      return {
+        createdCount: appointmentsToCreate.length,
+        replacedCount: currentDeleted.count,
+        pastDeletedCount: pastDeleted.count,
+      };
     });
 
     audit({
       event: 'SCHEDULE_GENERATED',
-      details: `${contractCount} contratos, substituiu ${existingCount}, criou ${result.length}`,
+      details: `${contractCount} contratos, substituiu ${result.replacedCount}, removeu ${result.pastDeletedCount} antigos, criou ${result.createdCount}`,
     });
+
+    if (result.pastDeletedCount > 0) {
+      await writeAuditLog({
+        session,
+        action: 'SCHEDULE_OLD_YEARS_CLEARED',
+        entityType: 'SCHEDULE',
+        entityId: generation.professionalId,
+        metadata: {
+          professionalId: generation.professionalId,
+          beforeYear: year,
+          deletedCount: result.pastDeletedCount,
+        },
+      });
+    }
 
     // Log persistente de geração. Rodado DEPOIS do commit — bug aqui não
     // pode reverter a agenda. Falha do insert gera só console.error pra
@@ -105,8 +130,8 @@ export async function POST(request: Request) {
           userId,
           professionalId: generation.professionalId,
           year,
-          existingCount,
-          createdCount: result.length,
+          existingCount: result.replacedCount,
+          createdCount: result.createdCount,
           contractCount,
           warningsJson: warnings.length > 0 ? JSON.stringify(warnings) : null,
         },
@@ -117,9 +142,10 @@ export async function POST(request: Request) {
 
     return ApiUtils.success(
       {
-        message: `${contractCount} agendas criadas: ${result.length} atendimentos agendados`,
-        count: result.length,
+        message: `${contractCount} agendas criadas: ${result.createdCount} atendimentos agendados`,
+        count: result.createdCount,
         contractCount,
+        pastDeletedCount: result.pastDeletedCount,
       },
       201,
     );

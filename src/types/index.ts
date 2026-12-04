@@ -76,6 +76,8 @@ export interface SchedulePreviewData {
   // Quantos appointments existentes serão substituídos pelo /generate no ano
   // alvo. Escopo bate com o deleteMany (professionalId OR contractId in [...]).
   existingCount: number;
+  // Visitas do técnico em anos anteriores que serão removidas ao confirmar.
+  pastAppointmentsCount: number;
   byType: Record<AppointmentType, number>;
   byMonth: Record<number, Record<AppointmentType, number>>;
   appointments: SchedulePreviewAppointment[];

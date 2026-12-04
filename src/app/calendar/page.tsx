@@ -36,6 +36,9 @@ export default function CalendarPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [year, setYear] = useState(new Date().getFullYear());
   const [yearInitialized, setYearInitialized] = useState(false);
+  const [initialYearSelectionPending, setInitialYearSelectionPending] = useState(false);
+  const selectLatestYear = useRef(false);
+  const activeProfessionalId = useRef('');
   const [existingYears, setExistingYears] = useState<number[]>([]);
   const [confirmModalEl, confirmAction] = useConfirm();
   const { showToast } = useToast();
@@ -55,15 +58,29 @@ export default function CalendarPage() {
   } | null>(null);
   const moveInFlight = useRef(false);
 
+  const chooseYear = (nextYear: number) => {
+    selectLatestYear.current = false;
+    setInitialYearSelectionPending(false);
+    setYear(nextYear);
+  };
+
   useEffect(() => {
     const saved = sessionStorage.getItem('calendar-year');
-    if (saved) setYear(parseInt(saved));
+    const savedYear = saved ? Number(saved) : NaN;
+    if (Number.isInteger(savedYear) && savedYear >= 2020 && savedYear <= 2100) {
+      setYear(savedYear);
+    } else {
+      selectLatestYear.current = true;
+      setInitialYearSelectionPending(true);
+    }
     setYearInitialized(true);
   }, []);
 
   useEffect(() => {
-    if (yearInitialized) sessionStorage.setItem('calendar-year', String(year));
-  }, [year, yearInitialized]);
+    if (yearInitialized && !initialYearSelectionPending) {
+      sessionStorage.setItem('calendar-year', String(year));
+    }
+  }, [year, yearInitialized, initialYearSelectionPending]);
 
   useEffect(() => {
     if (professionalId) sessionStorage.setItem('calendar-professional', professionalId);
@@ -166,7 +183,7 @@ export default function CalendarPage() {
   }, [customHolidays, year]);
 
   const fetchAppointments = useCallback(async () => {
-    if (!professionalId || !yearInitialized) return;
+    if (!professionalId || !yearInitialized || initialYearSelectionPending) return;
     try {
       const aptsRes = await scheduleApi.listByYear(professionalId, year);
       if (aptsRes.ok && activeScheduleKey.current === scheduleKey) {
@@ -178,7 +195,7 @@ export default function CalendarPage() {
     } catch {
       showToast('Erro ao carregar agendamentos', 'error');
     }
-  }, [professionalId, year, yearInitialized, scheduleKey, showToast]);
+  }, [professionalId, year, yearInitialized, initialYearSelectionPending, scheduleKey, showToast]);
 
   // Consulta os anos que o técnico tem agenda. Usado na primeira carga, ao trocar
   // de técnico e após operações destrutivas (clear/generate) pra manter o aviso
@@ -186,20 +203,26 @@ export default function CalendarPage() {
   const refreshExistingYears = useCallback(
     async (id: string, opts: { syncYearFromExisting?: boolean } = {}) => {
       const res = await scheduleApi.getExistingYears(id);
-      if (!res.ok) return;
+      if (activeProfessionalId.current !== id) return;
+      if (!res.ok) {
+        setInitialYearSelectionPending(false);
+        return;
+      }
       const years = res.data?.years ?? [];
       setExistingYears(years);
-      if (
-        opts.syncYearFromExisting &&
-        years.length > 0 &&
-        !sessionStorage.getItem('calendar-year')
-      ) {
+      if (opts.syncYearFromExisting && selectLatestYear.current) {
+        selectLatestYear.current = false;
         // Pula pro ano mais recente pra não abrir num ano vazio.
-        setYear(years[years.length - 1]);
+        if (years.length > 0) setYear(years[years.length - 1]);
       }
+      setInitialYearSelectionPending(false);
     },
     [],
   );
+
+  useEffect(() => {
+    activeProfessionalId.current = professionalId;
+  }, [professionalId]);
 
   useEffect(() => {
     if (!professionalId) return;
@@ -583,11 +606,11 @@ export default function CalendarPage() {
                   value={year}
                   onChange={(e) => {
                     const v = parseInt(e.target.value);
-                    if (!isNaN(v)) setYear(v);
+                    if (!isNaN(v)) chooseYear(v);
                   }}
                   onBlur={(e) => {
                     const v = parseInt(e.target.value);
-                    if (isNaN(v) || v < 2020 || v > 2100) setYear(new Date().getFullYear());
+                    if (isNaN(v) || v < 2020 || v > 2100) chooseYear(new Date().getFullYear());
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -611,7 +634,7 @@ export default function CalendarPage() {
               </h1>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <button
-                  onClick={() => setYear((y) => y - 1)}
+                  onClick={() => chooseYear(year - 1)}
                   aria-label="Ano anterior"
                   style={{
                     background: 'var(--input-bg)',
@@ -631,7 +654,7 @@ export default function CalendarPage() {
                   ‹
                 </button>
                 <button
-                  onClick={() => setYear((y) => y + 1)}
+                  onClick={() => chooseYear(year + 1)}
                   aria-label="Próximo ano"
                   style={{
                     background: 'var(--input-bg)',

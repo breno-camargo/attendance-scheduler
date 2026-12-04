@@ -1,0 +1,113 @@
+.panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 1000;
+  width: min(270px, calc(100vw - 2.5rem));
+  padding: 0.65rem;
+  border: 1px solid #d8e7e1;
+  border-radius: 14px;
+  background: #fff;
+  color: #17342c;
+  box-shadow: 0 14px 38px rgb(9 32 24 / 18%);
+  font-family: Arial, sans-serif;
+}
+
+.printButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: #087c5a;
+  color: #fff;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.printButton:hover {
+  background: #066a4c;
+}
+
+.detailsToggle {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.4rem 0.3rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: #385b50;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.detailsToggle span {
+  font-size: 1rem;
+  line-height: 0.8;
+}
+
+.details {
+  padding-top: 0.55rem;
+}
+
+.filenameRow {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.filenameRow input {
+  min-width: 0;
+  flex: 1;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid #c7d9d2;
+  border-radius: 7px;
+  background: #f6faf8;
+  color: #17342c;
+  font-size: 0.68rem;
+}
+
+.filenameRow button {
+  padding: 0 0.55rem;
+  border: 1px solid #b2d7c9;
+  border-radius: 7px;
+  background: #e5f6ef;
+  color: #075d43;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.details p {
+  margin: 0.45rem 0 0;
+  color: #557168;
+  font-size: 0.67rem;
+  line-height: 1.4;
+}
+
+.status {
+  display: block;
+  min-height: 0.8rem;
+  margin: 0.35rem 0.3rem 0;
+  color: #5b776d;
+  font-size: 0.65rem;
+}
+
+.printButton:focus-visible,
+.detailsToggle:focus-visible,
+.filenameRow button:focus-visible {
+  outline: 2px solid #065f46;
+  outline-offset: 2px;
+}
+
+@media print {
+  .panel {
+    display: none;
+  }
+}

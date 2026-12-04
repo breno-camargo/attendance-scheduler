@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 
 import PrintTrigger from '@/components/reports/PrintTrigger';
 import ReportContactTables from '@/components/reports/ReportContactTables';
-import { professionalScopeWhere, requireAuthWithScope } from '@/lib/api-utils';
+import { professionalScopeWhere, requireAuthWithScope, type AuthScope } from '@/lib/api-utils';
 import { TECHNICAL_LEADER_ROLE } from '@/lib/constants';
 import { parseSystemTypes } from '@/lib/formatting';
 import { getHolidaysForYear } from '@/lib/holidays';
@@ -29,28 +30,34 @@ type ReportRouteProps = {
   searchParams: Promise<{ year?: string }>;
 };
 
+const getReportAuth = cache(requireAuthWithScope);
+const getReportContract = cache((id: string, auth: AuthScope) =>
+  prisma.contract.findUnique({
+    where: { id, professional: professionalScopeWhere(auth) },
+    include: {
+      client: true,
+      professional: { include: { supervisor: true } },
+      appointments: { orderBy: { date: 'asc' } },
+    },
+  }),
+);
+
 export async function generateMetadata(props: ReportRouteProps): Promise<Metadata> {
   const [params, searchParams, result] = await Promise.all([
     props.params,
     props.searchParams,
-    requireAuthWithScope(),
+    getReportAuth(),
   ]);
   if ('error' in result) return { title: 'Agenda de Atendimento Técnico' };
 
-  const contract = await prisma.contract.findUnique({
-    where: { id: params.id, professional: professionalScopeWhere(result.auth) },
-    select: {
-      client: { select: { name: true } },
-      appointments: { select: { date: true }, orderBy: { date: 'desc' }, take: 1 },
-    },
-  });
+  const contract = await getReportContract(params.id, result.auth);
   if (!contract) return { title: 'Agenda de Atendimento Técnico' };
 
   const requestedYear = searchParams.year ? parseInt(searchParams.year) : null;
   const year =
     requestedYear && !isNaN(requestedYear)
       ? requestedYear
-      : (contract.appointments[0]?.date.getFullYear() ?? new Date().getFullYear());
+      : (contract.appointments.at(-1)?.date.getFullYear() ?? new Date().getFullYear());
   return { title: reportTitle(year, contract.client.name) };
 }
 
@@ -135,24 +142,14 @@ export default async function ContractReportPage(props: ReportRouteProps) {
   const params = await props.params;
   const yearParam = searchParams.year ? parseInt(searchParams.year) : null;
 
-  const result = await requireAuthWithScope();
+  const result = await getReportAuth();
   if ('error' in result) {
     if (result.error.status === 401) redirect('/login');
     return notFound();
   }
   const { auth } = result;
 
-  const contract = await prisma.contract.findUnique({
-    where: {
-      id: params.id,
-      professional: professionalScopeWhere(auth),
-    },
-    include: {
-      client: true,
-      professional: { include: { supervisor: true } },
-      appointments: { orderBy: { date: 'asc' } },
-    },
-  });
+  const contract = await getReportContract(params.id, auth);
 
   if (!contract) return notFound();
   const { professional } = contract;
