@@ -69,62 +69,45 @@ interface RowData {
 
 interface TableRow {
   item1: RowData;
-  item2?: RowData;
+  item2: RowData;
 }
 
 const VISITS_PER_PAGE = 120;
+const MIN_VISIT_TABLE_ROWS = 52;
 
-function renderVisitsTable(tableRows: TableRow[], isSingleColumn: boolean) {
+function renderVisitsTable(tableRows: TableRow[]) {
   return (
     <table className="visits-table">
       <thead>
         <tr>
-          <th style={{ width: isSingleColumn ? '40%' : '20%' }}>Data</th>
-          <th style={{ width: isSingleColumn ? '60%' : '30%' }}>Observação</th>
-          {!isSingleColumn && (
-            <>
-              <th style={{ width: '20%' }}>Data</th>
-              <th style={{ width: '30%' }}>Observação</th>
-            </>
-          )}
+          <th style={{ width: '20%' }}>Data</th>
+          <th style={{ width: '30%' }}>Observação</th>
+          <th style={{ width: '20%' }}>Data</th>
+          <th style={{ width: '30%' }}>Observação</th>
         </tr>
       </thead>
       <tbody>
-        {tableRows.length === 0 && (
-          <tr>
-            <td colSpan={2}>Nenhuma visita agendada</td>
-          </tr>
-        )}
         {tableRows.map((row, idx) => {
           const isT1 = row.item1.isTeste;
-          const isT2 = row.item2?.isTeste;
+          const isT2 = row.item2.isTeste;
 
           return (
-            <tr key={idx}>
+            <tr
+              key={idx}
+              className={!row.item1.date && !row.item2.date ? 'blank-visit-row' : undefined}
+            >
               <td>
                 {isT1 ? <span style={{ color: '#ef4444' }}>{row.item1.date}</span> : row.item1.date}
               </td>
               <td>
                 {isT1 ? <span style={{ color: '#ef4444' }}>{row.item1.obs}</span> : row.item1.obs}
               </td>
-              {!isSingleColumn && (
-                <>
-                  <td>
-                    {isT2 ? (
-                      <span style={{ color: '#ef4444' }}>{row.item2?.date || '-'}</span>
-                    ) : (
-                      row.item2?.date || '-'
-                    )}
-                  </td>
-                  <td>
-                    {isT2 ? (
-                      <span style={{ color: '#ef4444' }}>{row.item2?.obs || '-'}</span>
-                    ) : (
-                      row.item2?.obs || '-'
-                    )}
-                  </td>
-                </>
-              )}
+              <td>
+                {isT2 ? <span style={{ color: '#ef4444' }}>{row.item2.date}</span> : row.item2.date}
+              </td>
+              <td>
+                {isT2 ? <span style={{ color: '#ef4444' }}>{row.item2.obs}</span> : row.item2.obs}
+              </td>
             </tr>
           );
         })}
@@ -255,7 +238,7 @@ export default async function ContractReportPage(props: ReportRouteProps) {
   const systems = parsedSystems.length > 0 ? parsedSystems : ['SDAI'];
 
   const getRowData = (apt: ReturnType<typeof getAppointment>, defaultNum: number): RowData => {
-    if (!apt) return { date: '-', obs: '-', isTeste: false };
+    if (!apt) return { date: '', obs: '', isTeste: false };
 
     const obsValue = (apt.observation || '').trim();
     const isTeste = apt.type === 'TESTE_SDAI';
@@ -280,18 +263,16 @@ export default async function ContractReportPage(props: ReportRouteProps) {
     (_, pageIndex) => {
       const offset = pageIndex * VISITS_PER_PAGE;
       const appointments = filteredAppointments.slice(offset, offset + VISITS_PER_PAGE);
-      const isSingleColumn = appointments.length <= 16;
-      const totalRows = isSingleColumn ? appointments.length : Math.ceil(appointments.length / 2);
+      const visitRows = Math.ceil(appointments.length / 2);
+      const totalRows = visitRows >= 45 ? visitRows : Math.max(MIN_VISIT_TABLE_ROWS, visitRows);
       const tableRows = Array.from({ length: totalRows }, (_, i) => ({
-        item1: getRowData(appointments[i], offset + i + 1),
-        item2: isSingleColumn
-          ? undefined
-          : getRowData(appointments[i + totalRows], offset + i + totalRows + 1),
+        item1: getRowData(i < visitRows ? appointments[i] : undefined, offset + i + 1),
+        item2: getRowData(appointments[i + visitRows], offset + i + visitRows + 1),
       }));
-      return { offset, isSingleColumn, tableRows };
+      return { offset, tableRows };
     },
   );
-  const { isSingleColumn, tableRows } = firstVisitPage;
+  const { tableRows } = firstVisitPage;
 
   // Mapeamentos de sistemas
   const badgeMap: Record<string, string> = {
@@ -403,7 +384,7 @@ export default async function ContractReportPage(props: ReportRouteProps) {
                 <div
                   style={{
                     display: 'flex',
-                    justifyContent: 'space-between',
+                    justifyContent: 'flex-end',
                     alignItems: 'flex-start',
                     position: 'relative',
                     zIndex: 10,
@@ -411,13 +392,12 @@ export default async function ContractReportPage(props: ReportRouteProps) {
                     paddingTop: '3mm',
                   }}
                 >
-                  <div style={{ width: '40%' }}></div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/logo.png"
                     alt="CompaSSS"
                     className="report-logo"
-                    style={{ height: '100px', width: 'auto' }}
+                    style={{ height: '112px', width: 'auto' }}
                   />
                 </div>
 
@@ -556,15 +536,16 @@ export default async function ContractReportPage(props: ReportRouteProps) {
                     </div>
                   </div>
 
-                  {/* TABELA DE AGENDAMENTOS (Dinâmica: Coluna simples ou dupla) */}
+                  {/* TABELA DE AGENDAMENTOS */}
                   <div
+                    className="visits-panel"
                     style={{
-                      width: isSingleColumn ? '38%' : '42%',
-                      marginLeft: isSingleColumn ? '8%' : '4%',
+                      width: '42%',
+                      marginLeft: '4%',
                       alignSelf: 'flex-start',
                     }}
                   >
-                    {renderVisitsTable(tableRows, isSingleColumn)}
+                    {renderVisitsTable(tableRows)}
                   </div>
                 </div>
 
@@ -591,7 +572,7 @@ export default async function ContractReportPage(props: ReportRouteProps) {
           <p>
             {contract.client.name} · {year}
           </p>
-          {renderVisitsTable(page.tableRows, page.isSingleColumn)}
+          {renderVisitsTable(page.tableRows)}
         </section>
       ))}
     </>
