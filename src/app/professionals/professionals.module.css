@@ -1,0 +1,99 @@
+.groups {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.group {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-card);
+  overflow: hidden;
+}
+
+.groupToggle {
+  scroll-margin-top: var(--nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 64px;
+  width: 100%;
+  padding: 1rem 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s ease;
+}
+
+.groupToggle::before {
+  content: '▸';
+  color: var(--primary);
+  transition: transform 0.2s ease;
+}
+
+.groupOpen .groupToggle::before {
+  transform: rotate(90deg);
+}
+
+.groupToggle:hover {
+  background: var(--primary-subtle);
+}
+
+.groupToggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.groupCount {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.memberList {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 1rem 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.membersPanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.32s ease,
+    opacity 0.24s ease;
+}
+
+.groupOpen .membersPanel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .membersPanel,
+  .groupToggle,
+  .groupToggle::before {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .groupToggle {
+    padding: 0.9rem 1rem;
+    scroll-margin-top: 60px;
+  }
+
+  .memberList {
+    padding: 0.25rem 0.6rem 0;
+  }
+}

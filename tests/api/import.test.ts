@@ -93,9 +93,9 @@ function makeSheet(rowCount: number) {
   };
 }
 
-function makeCompleteSheet() {
-  const headers = ['Cliente', 'Técnico', 'Escopo', 'Sistemas'];
-  const values = ['Cliente Teste', 'Técnico Teste', 'Supervisor Teste', 'CFTV'];
+function makeCompleteSheet(clientPhone = '') {
+  const headers = ['Cliente', 'Técnico', 'Escopo', 'Sistemas', 'Telefone'];
+  const values = ['Cliente Teste', 'Técnico Teste', 'Supervisor Teste', 'CFTV', clientPhone];
   return {
     rowCount: 2,
     getRow(rowNumber: number) {
@@ -129,6 +129,20 @@ beforeEach(() => {
 });
 
 describe('POST /api/import', () => {
+  it('flags a masked phone before importing it', async () => {
+    excelMock.worksheets = [makeCompleteSheet('(11) 9****-7005')];
+    prismaMock.professional.findMany.mockResolvedValue([]);
+    prismaMock.client.findMany.mockResolvedValue([]);
+    prismaMock.internalContact.findMany.mockResolvedValue([
+      { id: 'supervisor-1', name: 'Supervisor Teste', role: 'Supervisor' },
+    ] as any);
+
+    const response = await POST(makeRequest());
+    expect(response.status).toBe(200);
+    expect((await response.json()).rowStatuses[0]).toMatchObject({ status: 'error' });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
   it('shows a preview without writing and requires corrections before confirmation', async () => {
     excelMock.worksheets = [makeCompleteSheet()];
     prismaMock.professional.findMany.mockResolvedValue([]);

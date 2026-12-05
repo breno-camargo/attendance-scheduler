@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ClientTable from '@/components/clients/ClientTable';
 import ContractFormModal from '@/components/clients/ContractFormModal';
 import { useConfirm } from '@/components/ui/confirm-modal';
-import ScheduleYearSelect from '@/components/ui/schedule-year-select';
 import { useToast } from '@/components/ui/toast';
 import { clientsApi, professionalsApi } from '@/lib/api-client';
 import type { Client, Professional } from '@/types';
@@ -16,7 +15,7 @@ export default function ClientsPage() {
   // Estados de Dados da API
   const [clients, setClients] = useState<Client[]>([]);
   const [professionals, setProfessionals] = useState<Professional[]>([]);
-  const [year, setYear] = useState(() => new Date().getFullYear());
+  const year = new Date().getFullYear();
   const [loadedYear, setLoadedYear] = useState<number | null>(null);
   // Loading só da primeira carga — refreshes após mutation mostram dados
   // anteriores sem flash de skeleton (o cache costuma já resolver).
@@ -63,9 +62,14 @@ export default function ClientsPage() {
   }, [isModalOpen]);
 
   // Ações Principais
-  const handleEdit = (client: Client) => {
-    setEditingId(client.id);
-    setEditingClient(client);
+  const handleEdit = async (client: Client) => {
+    const result = await clientsApi.getById(client.id);
+    if (!result.data) {
+      showToast(result.error || 'Erro ao carregar contrato para edição', 'error');
+      return;
+    }
+    setEditingId(result.data.id);
+    setEditingClient(result.data);
     setIsModalOpen(true);
   };
 
@@ -118,17 +122,6 @@ export default function ClientsPage() {
         >
           <span style={{ fontSize: '1.2rem' }}>+</span> Novo Contrato
         </button>
-      </div>
-
-      <div style={{ marginBottom: '1rem' }}>
-        <ScheduleYearSelect
-          year={year}
-          onChange={(nextYear) => {
-            if (nextYear === year) return;
-            latestLoad.current++;
-            setYear(nextYear);
-          }}
-        />
       </div>
 
       {/* Tabela de Clientes */}

@@ -168,10 +168,10 @@ Itens capturados durante os ciclos de preview, auditoria e polimento de UX. Sem 
 
 ### Auditoria / rastreabilidade
 
-- **`CLIENT_UPDATED`**: auditar edição de cliente + contrato principal com `before/after` no `metadataJson` (técnico responsável, frequência, visitas/mês, sistemas, meses alvo, dias preferenciais).
-- **`PROFESSIONAL_UPDATED`**: auditar edição de técnico (nome, email, telefone, supervisor). Menor risco que cliente, mas fecha rastreabilidade de cadastro.
+- **Concluído — `CLIENT_UPDATED`**: edição de cliente + contrato principal com `before/after` no `metadataJson` (técnico responsável, frequência, visitas/mês, sistemas, meses alvo, dias preferenciais).
+- **Concluído — `PROFESSIONAL_UPDATED`**: edição de técnico (nome, email, telefone, supervisor) com `before/after` no `metadataJson`.
 - **Contatos de contrato**: avaliar audit para alterações em `contactsJson` quando houver dor real ("quem mudou escalonamento/telefone/email?").
-- **Tela interna de logs**: criar `/admin/audit` simples com filtros por data, ação, usuário e entidade. Hoje SQL Editor resolve, mas uma UI reduz atrito operacional.
+- **Concluído parcialmente — tela interna de logs**: `/admin/audit` mostra edições de clientes, contratos e técnicos, com filtro por tipo e paginação. Filtros por data, usuário e entidade ficam para quando o volume justificar.
 - **Política de retenção**: decidir se `AuditLog`/`ScheduleGenerationLog` ficam indefinidamente ou se haverá retenção/arquivamento futuro.
 
 ### Preview / algoritmo

@@ -1,0 +1,127 @@
+.root {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  width: 100%;
+}
+.label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--primary-border-subtle);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  border-color: var(--primary);
+}
+.trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.compact {
+  min-height: 30px;
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+}
+.centerValue {
+  position: relative;
+  justify-content: center;
+}
+.centerValue .chevron {
+  position: absolute;
+  right: 0.65rem;
+}
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--primary);
+}
+.trigger[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+.menu {
+  position: fixed;
+  z-index: 100001;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--primary-border-subtle);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 28%);
+  font-family: 'Outfit', sans-serif;
+}
+.search {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  margin-bottom: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--input-bg);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.options {
+  overflow-y: auto;
+  min-height: 0;
+}
+.option {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.7rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.option:hover,
+.option:focus-visible,
+.option[aria-selected='true'] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.empty {
+  margin: 0;
+  padding: 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}

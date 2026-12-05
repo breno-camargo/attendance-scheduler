@@ -220,6 +220,7 @@ export const clientsApi = {
       { tags: year === undefined ? ['clients'] : ['clients', 'schedule'] },
       true,
     ),
+  getById: (id: string) => apiFetch<Client>(`/api/clients/${id}`, { cache: 'no-store' }),
   create: (data: Record<string, unknown>) =>
     withInvalidation(() => post<Client>('/api/clients', data), ['clients', 'stats', 'schedule']),
   update: (id: string, data: Record<string, unknown>) =>

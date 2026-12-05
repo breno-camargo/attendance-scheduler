@@ -30,7 +30,7 @@
 }
 
 .printButton:hover {
-  background: #006b32;
+  background: #006b31;
 }
 
 .detailsToggle {
@@ -78,7 +78,7 @@
   border: 1px solid #b2d7c9;
   border-radius: 7px;
   background: #e5f6ef;
-  color: #075d43;
+  color: #006b31;
   font-size: 0.68rem;
   font-weight: 700;
   cursor: pointer;
@@ -102,7 +102,7 @@
 .printButton:focus-visible,
 .detailsToggle:focus-visible,
 .filenameRow button:focus-visible {
-  outline: 2px solid #065f46;
+  outline: 2px solid #006b31;
   outline-offset: 2px;
 }
 

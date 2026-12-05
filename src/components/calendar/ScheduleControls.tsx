@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { Modal } from '@/components/ui/modal';
 import type { Appointment, Professional } from '@/types';
 
@@ -94,25 +95,18 @@ export default function ScheduleControls({
           >
             Selecione o Técnico Responsável:
           </label>
-          <select
+          <AppSelect
             id="cal-professional"
-            className="form-input"
             value={professionalId}
-            onChange={(e) => setProfessionalId(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '1rem',
-              fontSize: '1rem',
-              fontWeight: '600',
-            }}
-          >
-            {professionals.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            {professionals.length === 0 && <option value="">Nenhum técnico disponível</option>}
-          </select>
+            onValueChange={setProfessionalId}
+            options={
+              professionals.length
+                ? professionals.map((p) => ({ value: p.id, label: p.name }))
+                : [{ value: '', label: 'Nenhum técnico disponível' }]
+            }
+            searchable={professionals.length > 8}
+            searchPlaceholder="Buscar técnico..."
+          />
         </div>
 
         <div className="schedule-controls-buttons">
@@ -139,9 +133,9 @@ export default function ScheduleControls({
             className="btn-secondary"
             disabled={generateDisabled || reports.length === 0}
             style={{
-              background: 'rgba(16, 185, 129, 0.08)',
-              color: '#34d399',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
+              background: 'rgba(0, 140, 63, 0.08)',
+              color: '#12aa5a',
+              border: '1px solid rgba(0, 140, 63, 0.25)',
               height: '54px',
               padding: '0 1.2rem',
               display: 'flex',

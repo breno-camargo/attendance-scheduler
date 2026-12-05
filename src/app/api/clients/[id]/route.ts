@@ -1,5 +1,6 @@
 import {
   ApiUtils,
+  getScopedProfessionalIds,
   requireAuthWithScope,
   requireClientInScope,
   requireProfessionalInScope,
@@ -8,6 +9,35 @@ import { writeAuditLog } from '@/lib/audit-log';
 import { monthlyVisitSettings } from '@/lib/monthly-visits';
 import prisma from '@/lib/prisma';
 import { updateClientSchema } from '@/lib/schemas';
+
+/** GET /api/clients/[id] — dados completos para edição, dentro do escopo do usuário. */
+export async function GET(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params;
+  const result = await requireAuthWithScope();
+  if ('error' in result) return result.error;
+  if (!id || !/^c[a-z0-9]{24}$/.test(id)) return ApiUtils.error('ID inválido', null, 400);
+
+  try {
+    const scopeError = await requireClientInScope(result.auth, id);
+    if (scopeError) return scopeError;
+    const profIds = await getScopedProfessionalIds(result.auth);
+    const client = await prisma.client.findUnique({
+      where: { id },
+      include: {
+        contracts: {
+          where: profIds ? { professionalId: { in: profIds } } : undefined,
+          include: {
+            professional: { select: { id: true, name: true, email: true, phone: true } },
+          },
+        },
+      },
+    });
+    if (!client) return ApiUtils.error('Cliente não encontrado', null, 404);
+    return ApiUtils.success(client);
+  } catch (error: unknown) {
+    return ApiUtils.error('Erro ao carregar cliente', error);
+  }
+}
 
 /**
  * PUT /api/clients/[id]
@@ -18,7 +48,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   const params = await props.params;
   const result = await requireAuthWithScope();
   if ('error' in result) return result.error;
-  const { auth } = result;
+  const { auth, session } = result;
 
   try {
     const { id } = params;
@@ -53,7 +83,20 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
 
     const client = await prisma.client.findUnique({
       where: { id },
-      include: { contracts: { select: { id: true } } },
+      include: {
+        contracts: {
+          select: {
+            id: true,
+            professionalId: true,
+            frequency: true,
+            visitsPerMonth: true,
+            monthlyExtraVisitInJanuary: true,
+            systemTypes: true,
+            targetMonths: true,
+            preferredDays: true,
+          },
+        },
+      },
     });
 
     if (!client) {
@@ -100,6 +143,40 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
         },
       },
     });
+
+    const before = {
+      name: client.name,
+      phone: client.phone,
+      contract: client.contracts[0] ?? null,
+    };
+    const contract =
+      updatedClient.contracts.find((item) => item.id === contractId) ?? updatedClient.contracts[0];
+    const after = {
+      name: updatedClient.name,
+      phone: updatedClient.phone,
+      contract: contract
+        ? {
+            id: contract.id,
+            professionalId: contract.professionalId,
+            frequency: contract.frequency,
+            visitsPerMonth: contract.visitsPerMonth,
+            monthlyExtraVisitInJanuary: contract.monthlyExtraVisitInJanuary,
+            systemTypes: contract.systemTypes,
+            targetMonths: contract.targetMonths,
+            preferredDays: contract.preferredDays,
+          }
+        : null,
+    };
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      await writeAuditLog({
+        session,
+        action: 'CLIENT_UPDATED',
+        entityType: 'CLIENT',
+        entityId: id,
+        entityLabel: updatedClient.name,
+        metadata: { before, after },
+      });
+    }
 
     return ApiUtils.success(updatedClient);
   } catch (error: unknown) {

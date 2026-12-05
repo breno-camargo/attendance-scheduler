@@ -12,6 +12,12 @@
   margin-bottom: 2rem;
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
 .header h1 {
   margin: 0.45rem 0 0.55rem;
   font-size: clamp(2.1rem, 4vw, 3.2rem);

@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from 'react';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
 import { clientsApi } from '@/lib/api-client';
-import { capitalizeName, formatPhone, parseSystemTypes } from '@/lib/formatting';
+import { capitalizeName, parseSystemTypes } from '@/lib/formatting';
 import { monthlyVisitsAverage, parseMonthlyVisits } from '@/lib/monthly-visits';
 import type { Client, Professional } from '@/types';
 
@@ -31,7 +32,6 @@ export default function ContractFormModal({
   const { showToast } = useToast();
   const eligibleProfessionals = professionals.filter((professional) => professional.supervisorId);
   const contract = initialData?.contracts?.[0];
-  const initialPhone = formatPhone(initialData?.phone || '');
   const formId = 'contract-form';
   const monthNames = [
     'Jan',
@@ -50,7 +50,6 @@ export default function ContractFormModal({
   const dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
 
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [visitsPerMonth, setVisitsPerMonth] = useState('2');
   const [januaryVisits, setJanuaryVisits] = useState('');
   const [frequency, setFrequency] = useState('MONTHLY');
@@ -81,7 +80,6 @@ export default function ContractFormModal({
   useEffect(() => {
     if (isOpen) {
       setName(initialData?.name || '');
-      setPhone(initialPhone);
       if (contract) {
         setVisitsPerMonth(
           monthlyVisitsAverage(contract).toLocaleString('pt-BR', { useGrouping: false }),
@@ -119,7 +117,7 @@ export default function ContractFormModal({
         setPreferredDays([]);
       }
     }
-  }, [isOpen, initialData, initialPhone, contract, professionals]);
+  }, [isOpen, initialData, contract, professionals]);
 
   const toggleTargetMonth = (m: number) => {
     if (targetMonths.includes(m)) {
@@ -183,7 +181,6 @@ export default function ContractFormModal({
     setSaving(true);
     const payload = {
       name: capitalizeName(name),
-      phone: editingId && phone === initialPhone && phone.includes('*') ? undefined : phone,
       visitsPerMonth: isMonthly
         ? monthlyAverage
         : lowerVisits >= 1 && lowerVisits <= 30
@@ -230,6 +227,7 @@ export default function ContractFormModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      className="content-modal contract-modal"
       title={editingId ? 'Editar Contrato' : 'Novo Contrato'}
       maxWidth="700px"
       footer={
@@ -255,13 +253,9 @@ export default function ContractFormModal({
         </>
       }
     >
-      <form
-        id={formId}
-        onSubmit={handleSave}
-        style={{ display: 'flex', gap: '1rem', flexDirection: 'column' }}
-      >
+      <form id={formId} onSubmit={handleSave} className="contract-modal-form">
         <div style={{ display: 'flex', gap: '0.8rem' }}>
-          <div className="form-field" style={{ flex: 2 }}>
+          <div className="form-field" style={{ flex: 1 }}>
             <label htmlFor="contract-name" className="form-label">
               Nome do Cliente (Prédio/Shopping)
             </label>
@@ -275,20 +269,6 @@ export default function ContractFormModal({
               placeholder="Ex: Shopping Ibirapuera"
             />
           </div>
-          <div className="form-field" style={{ flex: 1 }}>
-            <label htmlFor="contract-phone" className="form-label">
-              Telefone (Opcional)
-            </label>
-            <input
-              id="contract-phone"
-              className="form-input"
-              type="text"
-              placeholder="(11) 99999-9999"
-              value={phone}
-              onChange={(e) => setPhone(formatPhone(e.target.value))}
-              maxLength={15}
-            />
-          </div>
         </div>
 
         <div style={{ display: 'flex', gap: '0.8rem' }}>
@@ -296,24 +276,22 @@ export default function ContractFormModal({
             <label htmlFor="contract-freq" className="form-label">
               Frequência
             </label>
-            <select
+            <AppSelect
               id="contract-freq"
-              className="form-input"
               value={frequency}
-              onChange={(e) => {
-                setFrequency(e.target.value);
+              onValueChange={(value) => {
+                setFrequency(value);
                 setTargetMonths([]);
                 setJanuaryVisits('');
               }}
-              required
-              style={{ cursor: 'pointer' }}
-            >
-              <option value="MONTHLY">Mensal</option>
-              <option value="BIMONTHLY">Bimestral</option>
-              <option value="QUARTERLY">Trimestral</option>
-              <option value="SEMIANNUAL">Semestral</option>
-              <option value="ANNUAL">Anual</option>
-            </select>
+              options={[
+                { value: 'MONTHLY', label: 'Mensal' },
+                { value: 'BIMONTHLY', label: 'Bimestral' },
+                { value: 'QUARTERLY', label: 'Trimestral' },
+                { value: 'SEMIANNUAL', label: 'Semestral' },
+                { value: 'ANNUAL', label: 'Anual' },
+              ]}
+            />
           </div>
           {isMonthly && (
             <div className="form-field" style={{ flex: 1 }}>
@@ -335,21 +313,17 @@ export default function ContractFormModal({
             <label htmlFor="contract-prof" className="form-label">
               Técnico Responsável
             </label>
-            <select
+            <AppSelect
               id="contract-prof"
-              className="form-input"
               value={professionalId}
-              onChange={(e) => setProfessionalId(e.target.value)}
-              required
-              style={{ cursor: 'pointer' }}
-            >
-              <option value="">Selecione o Técnico</option>
-              {eligibleProfessionals.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setProfessionalId}
+              options={[
+                { value: '', label: 'Selecione o Técnico' },
+                ...eligibleProfessionals.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              searchable
+              searchPlaceholder="Buscar técnico..."
+            />
             {eligibleProfessionals.length === 0 && (
               <small>Cadastre um técnico vinculado a um supervisor para criar contratos.</small>
             )}
@@ -361,17 +335,16 @@ export default function ContractFormModal({
             <label htmlFor="contract-january-visits" className="form-label">
               Visitas em janeiro
             </label>
-            <select
+            <AppSelect
               id="contract-january-visits"
-              className="form-input"
               value={januaryVisits}
-              onChange={(e) => setJanuaryVisits(e.target.value)}
-              required
-            >
-              <option value="">Selecione quantas visitas fazer em janeiro</option>
-              <option value="low">{lowerVisits} visitas</option>
-              <option value="high">{lowerVisits + 1} visitas</option>
-            </select>
+              onValueChange={setJanuaryVisits}
+              options={[
+                { value: '', label: 'Selecione quantas visitas fazer em janeiro' },
+                { value: 'low', label: `${lowerVisits} visitas` },
+                { value: 'high', label: `${lowerVisits + 1} visitas` },
+              ]}
+            />
           </div>
         )}
 

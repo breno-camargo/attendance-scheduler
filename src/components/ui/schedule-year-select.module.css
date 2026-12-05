@@ -1,0 +1,11 @@
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.yearSelect {
+  width: 6rem;
+}

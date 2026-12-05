@@ -24,7 +24,11 @@ vi.mock('next-auth', () => ({
 }));
 vi.mock('@/lib/auth', () => ({ authOptions: {} }));
 
-import { DELETE as DELETE_CLIENT, PUT as PUT_CLIENT } from '@/app/api/clients/[id]/route';
+import {
+  DELETE as DELETE_CLIENT,
+  GET as GET_CLIENT,
+  PUT as PUT_CLIENT,
+} from '@/app/api/clients/[id]/route';
 import { GET, POST } from '@/app/api/clients/route';
 import prisma from '@/lib/prisma';
 
@@ -329,6 +333,18 @@ describe('POST /api/clients', () => {
     expect(body).toHaveProperty('error');
   });
 
+  it('rejects a masked phone in a new client', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/clients', {
+        method: 'POST',
+        body: JSON.stringify({ ...validClientBody, phone: '(11) 9****-7005' }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(prismaMock.client.create).not.toHaveBeenCalled();
+  });
+
   it('returns 400 when required fields are missing', async () => {
     const req = new Request('http://localhost/api/clients', {
       method: 'POST',
@@ -394,10 +410,81 @@ describe('POST /api/clients', () => {
 });
 
 // ---------------------------------------------------------------------------
+// GET /api/clients/[id]
+// ---------------------------------------------------------------------------
+describe('GET /api/clients/[id]', () => {
+  const id = 'cabcdefghijklmnopqrstuvwx';
+
+  it('returns the full phone for the edit form', async () => {
+    prismaMock.client.findUnique.mockResolvedValue({ ...mockClient, id } as any);
+
+    const response = await GET_CLIENT(new Request(`http://localhost/api/clients/${id}`), {
+      params: Promise.resolve({ id }),
+    });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).phone).toBe(mockClient.phone);
+  });
+
+  it('does not reveal a client outside the team scope', async () => {
+    mockGetServerSession.mockResolvedValueOnce(filteredUser);
+    prismaMock.professional.findMany.mockResolvedValue([{ id: 'other-professional' }] as any);
+    prismaMock.client.findFirst.mockResolvedValue(null);
+
+    const response = await GET_CLIENT(new Request(`http://localhost/api/clients/${id}`), {
+      params: Promise.resolve({ id }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(prismaMock.client.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // PUT /api/clients/[id]
 // ---------------------------------------------------------------------------
 describe('PUT /api/clients/[id]', () => {
   const validClientId = 'cabcdefghijklmnopqrstuvwx';
+
+  it('records the client and contract values before and after an edit', async () => {
+    prismaMock.client.findUnique.mockResolvedValue({ ...mockClient, id: validClientId } as any);
+    prismaMock.client.update.mockResolvedValue({
+      ...mockClient,
+      id: validClientId,
+      name: 'Shopping Central',
+      phone: validClientBody.phone,
+      contracts: [
+        {
+          ...mockClient.contracts[0],
+          professionalId: validClientBody.professionalId,
+          visitsPerMonth: 4,
+          systemTypes: 'CFTV',
+          targetMonths: 'Jan,Feb',
+          preferredDays: 'Mon,Wed',
+        },
+      ],
+    } as any);
+
+    const response = await PUT_CLIENT(
+      new Request(`http://localhost/api/clients/${validClientId}`, {
+        method: 'PUT',
+        body: JSON.stringify(validClientBody),
+      }),
+      { params: Promise.resolve({ id: validClientId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const log = prismaMock.auditLog.create.mock.calls[0]?.[0].data;
+    expect(log).toMatchObject({
+      action: 'CLIENT_UPDATED',
+      entityId: validClientId,
+      actorLabel: 'Admin',
+    });
+    expect(JSON.parse(log?.metadataJson ?? '{}')).toMatchObject({
+      before: { name: 'Edificio Centro', contract: { visitsPerMonth: 2 } },
+      after: { name: 'Shopping Central', contract: { visitsPerMonth: 4 } },
+    });
+  });
 
   it('returns 403 when filtered user edits a client outside their scope', async () => {
     mockGetServerSession.mockResolvedValueOnce(filteredUser);

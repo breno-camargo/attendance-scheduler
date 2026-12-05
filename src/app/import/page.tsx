@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
@@ -529,9 +530,8 @@ export default function ImportPage() {
                   <span>{key === 'Escopo' ? 'Responsável direto' : key}</span>
                   {key === 'Cliente' ? (
                     <>
-                      <select
-                        className="form-input"
-                        aria-label="Cliente"
+                      <AppSelect
+                        ariaLabel="Cliente"
                         value={
                           newClientRows.has(reviewIndex) ||
                           (row.Cliente &&
@@ -541,8 +541,8 @@ export default function ImportPage() {
                             ? '__new__'
                             : row.Cliente || ''
                         }
-                        onChange={(event) => {
-                          if (event.target.value === '__new__') {
+                        onValueChange={(value) => {
+                          if (value === '__new__') {
                             setNewClientRows((current) => new Set(current).add(reviewIndex));
                             editRow(reviewIndex, key, '');
                           } else {
@@ -551,18 +551,17 @@ export default function ImportPage() {
                               next.delete(reviewIndex);
                               return next;
                             });
-                            editRow(reviewIndex, key, event.target.value);
+                            editRow(reviewIndex, key, value);
                           }
                         }}
-                      >
-                        <option value="">Selecione o cliente</option>
-                        {clients.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                        <option value="__new__">Novo cliente</option>
-                      </select>
+                        options={[
+                          { value: '', label: 'Selecione o cliente' },
+                          ...clients.map((name) => ({ value: name, label: name })),
+                          { value: '__new__', label: 'Novo cliente' },
+                        ]}
+                        searchable
+                        searchPlaceholder="Buscar cliente..."
+                      />
                       {(newClientRows.has(reviewIndex) ||
                         (row.Cliente &&
                           !clients.some(
@@ -579,9 +578,8 @@ export default function ImportPage() {
                     </>
                   ) : key === 'Técnico' ? (
                     <>
-                      <select
-                        className="form-input"
-                        aria-label="Técnico"
+                      <AppSelect
+                        ariaLabel="Técnico"
                         value={
                           newTechnicianRows.has(reviewIndex) ||
                           (row.Técnico &&
@@ -591,8 +589,8 @@ export default function ImportPage() {
                             ? '__new__'
                             : row.Técnico || ''
                         }
-                        onChange={(event) => {
-                          if (event.target.value === '__new__') {
+                        onValueChange={(value) => {
+                          if (value === '__new__') {
                             setNewTechnicianRows((current) => new Set(current).add(reviewIndex));
                             editRow(reviewIndex, key, '');
                           } else {
@@ -601,18 +599,17 @@ export default function ImportPage() {
                               next.delete(reviewIndex);
                               return next;
                             });
-                            editRow(reviewIndex, key, event.target.value);
+                            editRow(reviewIndex, key, value);
                           }
                         }}
-                      >
-                        <option value="">Selecione o técnico</option>
-                        {technicians.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                        <option value="__new__">Novo técnico</option>
-                      </select>
+                        options={[
+                          { value: '', label: 'Selecione o técnico' },
+                          ...technicians.map((name) => ({ value: name, label: name })),
+                          { value: '__new__', label: 'Novo técnico' },
+                        ]}
+                        searchable
+                        searchPlaceholder="Buscar técnico..."
+                      />
                       {(newTechnicianRows.has(reviewIndex) ||
                         (row.Técnico &&
                           !technicians.some(
@@ -628,22 +625,19 @@ export default function ImportPage() {
                       )}
                     </>
                   ) : key === 'Escopo' ? (
-                    <select
-                      className="form-input"
+                    <AppSelect
+                      ariaLabel="Responsável direto"
                       value={row.Escopo || ''}
-                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
-                    >
-                      <option value="">Selecione o responsável direto</option>
-                      {row.Escopo &&
-                        !supervisors.some(
-                          (name) => name.toLowerCase() === row.Escopo.toLowerCase(),
-                        ) && <option value={row.Escopo}>{row.Escopo} — não cadastrado</option>}
-                      {supervisors.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={(value) => editRow(reviewIndex, key, value)}
+                      options={[
+                        { value: '', label: 'Selecione o responsável direto' },
+                        ...(row.Escopo &&
+                        !supervisors.some((name) => name.toLowerCase() === row.Escopo.toLowerCase())
+                          ? [{ value: row.Escopo, label: `${row.Escopo} — não cadastrado` }]
+                          : []),
+                        ...supervisors.map((name) => ({ value: name, label: name })),
+                      ]}
+                    />
                   ) : key === 'Sistemas' ? (
                     <>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -695,8 +689,8 @@ export default function ImportPage() {
                       />
                     </>
                   ) : key === 'Frequência' ? (
-                    <select
-                      className="form-input"
+                    <AppSelect
+                      ariaLabel="Frequência"
                       value={
                         frequencyOptions.find(
                           (option) =>
@@ -704,27 +698,21 @@ export default function ImportPage() {
                             (row.Frequência || row.Frequencia || 'Mensal').toLowerCase(),
                         ) || ''
                       }
-                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
-                    >
-                      <option value="">Selecione a frequência</option>
-                      {frequencyOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={(value) => editRow(reviewIndex, key, value)}
+                      options={[
+                        { value: '', label: 'Selecione a frequência' },
+                        ...frequencyOptions.map((option) => ({ value: option, label: option })),
+                      ]}
+                    />
                   ) : key === 'Visitas/Mês' ? (
-                    <select
-                      className="form-input"
+                    <AppSelect
+                      ariaLabel="Visitas por mês"
                       value={row['Visitas/Mês'] || row.Visitas || '2'}
-                      onChange={(event) => editRow(reviewIndex, key, event.target.value)}
-                    >
-                      {Array.from({ length: 30 }, (_, index) => String(index + 1)).map((count) => (
-                        <option key={count} value={count}>
-                          {count}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={(value) => editRow(reviewIndex, key, value)}
+                      options={Array.from({ length: 30 }, (_, index) => String(index + 1)).map(
+                        (count) => ({ value: count, label: count }),
+                      )}
+                    />
                   ) : key === 'Dias Preferidos' ? (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
                       {dayOptions.map((day) => {
@@ -789,32 +777,28 @@ export default function ImportPage() {
               </button>
             )}
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', margin: '1rem 0' }}>
-              <select
-                className="form-input"
-                aria-label="Responsável para linhas vazias"
+              <AppSelect
+                ariaLabel="Responsável para linhas vazias"
                 value={bulkSupervisor}
-                onChange={(event) => setBulkSupervisor(event.target.value)}
-              >
-                <option value="">Responsável para linhas vazias</option>
-                {supervisors.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <select
-                className="form-input"
-                aria-label="Técnico para linhas vazias"
+                onValueChange={setBulkSupervisor}
+                options={[
+                  { value: '', label: 'Responsável para linhas vazias' },
+                  ...supervisors.map((name) => ({ value: name, label: name })),
+                ]}
+                style={{ flex: '1 1 200px' }}
+              />
+              <AppSelect
+                ariaLabel="Técnico para linhas vazias"
                 value={bulkTechnician}
-                onChange={(event) => setBulkTechnician(event.target.value)}
-              >
-                <option value="">Técnico para linhas vazias</option>
-                {technicians.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setBulkTechnician}
+                options={[
+                  { value: '', label: 'Técnico para linhas vazias' },
+                  ...technicians.map((name) => ({ value: name, label: name })),
+                ]}
+                searchable
+                searchPlaceholder="Buscar técnico..."
+                style={{ flex: '1 1 200px' }}
+              />
               <button
                 className="btn-secondary"
                 disabled={!bulkSupervisor && !bulkTechnician}
@@ -889,7 +873,7 @@ export default function ImportPage() {
                 border:
                   importResult.errors.length > 0
                     ? '1px solid rgba(239, 68, 68, 0.3)'
-                    : '1px solid rgba(16, 185, 129, 0.3)',
+                    : '1px solid rgba(0, 140, 63, 0.3)',
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -904,7 +888,7 @@ export default function ImportPage() {
                   background:
                     importResult.errors.length > 0
                       ? 'linear-gradient(90deg, transparent, #ef4444, transparent)'
-                      : 'linear-gradient(90deg, transparent, #34d399, transparent)',
+                      : 'linear-gradient(90deg, transparent, #12aa5a, transparent)',
                   borderRadius: '12px 12px 0 0',
                 }}
               />
@@ -932,7 +916,7 @@ export default function ImportPage() {
                       style={{
                         fontSize: '2.2rem',
                         fontWeight: 800,
-                        color: '#34d399',
+                        color: '#12aa5a',
                         lineHeight: 1,
                       }}
                     >

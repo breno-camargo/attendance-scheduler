@@ -1,7 +1,7 @@
 const contractPalette = [
   '#67d9ec',
   '#54268c',
-  '#0b7549',
+  '#008c3f',
   '#f38bbd',
   '#204db2',
   '#ffad85',
@@ -17,7 +17,7 @@ const contractPalette = [
   '#7382a4',
 ];
 
-export const fallbackVisitColor = '#166534';
+export const fallbackVisitColor = '#008c3f';
 
 export function contractTextColor(background: string): string {
   if (!background.startsWith('#')) return '#fff';

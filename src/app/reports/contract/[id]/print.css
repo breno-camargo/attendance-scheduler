@@ -360,9 +360,9 @@ main {
   color: #dc2626 !important;
 }
 .badge-cftv {
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.2);
-  color: #059669 !important;
+  background: rgba(0, 140, 63, 0.08);
+  border-color: rgba(0, 140, 63, 0.2);
+  color: #008c3f !important;
 }
 .badge-sca {
   background: rgba(147, 51, 234, 0.08);

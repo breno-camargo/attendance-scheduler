@@ -51,7 +51,7 @@ export async function sendResetPasswordEmail(to: string, resetUrl: string) {
 
                 <!-- Green accent line -->
                 <tr>
-                  <td style="background-color: #22c55e; height: 3px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+                  <td style="background-color: #008c3f; height: 3px; font-size: 1px; line-height: 1px;">&nbsp;</td>
                 </tr>
 
                 <!-- Body -->
@@ -70,13 +70,13 @@ export async function sendResetPasswordEmail(to: string, resetUrl: string) {
                       <tr>
                         <td align="center" style="padding: 0 0 28px;">
                           <!--[if mso]>
-                          <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${resetUrl}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="17%" strokecolor="#16a34a" fillcolor="#16a34a">
+                          <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${resetUrl}" style="height:48px;v-text-anchor:middle;width:240px;" arcsize="17%" strokecolor="#008c3f" fillcolor="#008c3f">
                             <w:anchorlock/>
                             <center style="color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:14px;font-weight:bold;">Redefinir Minha Senha</center>
                           </v:roundrect>
                           <![endif]-->
                           <!--[if !mso]><!-->
-                          <a href="${resetUrl}" style="display: inline-block; background-color: #16a34a; color: #ffffff; padding: 16px 40px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; font-family: Segoe UI, Arial, sans-serif; mso-hide: all;">Redefinir Minha Senha</a>
+                          <a href="${resetUrl}" style="display: inline-block; background-color: #008c3f; color: #ffffff; padding: 16px 40px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; font-family: Segoe UI, Arial, sans-serif; mso-hide: all;">Redefinir Minha Senha</a>
                           <!--<![endif]-->
                         </td>
                       </tr>
@@ -87,7 +87,7 @@ export async function sendResetPasswordEmail(to: string, resetUrl: string) {
                       <tr>
                         <td style="background-color: #f0fdf4; border: 1px solid #dcfce7; padding: 14px 16px;">
                           <p style="color: #6b7280; font-size: 12px; line-height: 1.6; margin: 0; font-family: Segoe UI, Arial, sans-serif;">
-                            Este link expira em <strong style="color: #16a34a;">1 hora</strong>.
+                            Este link expira em <strong style="color: #008c3f;">1 hora</strong>.
                             Se você não solicitou esta redefinição, ignore este e-mail — sua senha permanece inalterada.
                           </p>
                         </td>
