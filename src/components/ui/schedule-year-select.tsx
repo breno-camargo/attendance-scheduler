@@ -1,3 +1,6 @@
+import AppSelect from './AppSelect';
+import styles from './schedule-year-select.module.css';
+
 const scheduleYears = Array.from({ length: 81 }, (_, offset) => 2020 + offset);
 
 interface ScheduleYearSelectProps {
@@ -7,24 +10,18 @@ interface ScheduleYearSelectProps {
 
 export default function ScheduleYearSelect({ year, onChange }: ScheduleYearSelectProps) {
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-      Ano da agenda
-      <select
-        className="form-input"
-        style={{
-          width: '5.5rem',
-          paddingInline: '0.75rem',
-          textAlign: 'center',
-          textAlignLast: 'center',
-          backgroundPosition: 'right 0.5rem center',
-        }}
-        value={year}
-        onChange={(event) => onChange(Number(event.target.value))}
-      >
-        {scheduleYears.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
+    <label className={styles.label}>
+      <span>Ano da agenda</span>
+      <AppSelect
+        ariaLabel="Ano da agenda"
+        value={String(year)}
+        onValueChange={(value) => onChange(Number(value))}
+        options={scheduleYears.map((option) => ({ value: String(option), label: String(option) }))}
+        className={styles.yearSelect}
+        centerValue
+        searchable
+        searchPlaceholder="Buscar ano..."
+      />
     </label>
   );
 }

@@ -272,12 +272,7 @@ export default function ContactListModal({
       return { ...prev, escalation: nextEsc };
     });
 
-  const handleRoleSelect = (
-    e: React.ChangeEvent<HTMLSelectElement>,
-    idx: number,
-    table: 'maintenance' | 'escalation',
-  ) => {
-    const val = e.target.value;
+  const handleRoleSelect = (val: string, idx: number, table: 'maintenance' | 'escalation') => {
     const isMaint = table === 'maintenance';
     const currentRoles = isMaint ? availableMaintRoles : availableEscRoles;
     const setRoles = isMaint ? setAvailableMaintRoles : setAvailableEscRoles;
@@ -544,7 +539,7 @@ export default function ContactListModal({
                     borderBottom: '1px solid rgba(255,255,255,0.06)',
                     gap: '6px',
                     alignItems: 'center',
-                    background: 'rgba(16,185,129,0.07)',
+                    background: 'rgba(0,140,63,0.07)',
                   }}
                 >
                   <div
@@ -636,9 +631,9 @@ export default function ContactListModal({
                     style={{
                       width: '100%',
                       padding: '6px',
-                      background: 'rgba(16,185,129,0.1)',
-                      border: '1px dashed #10b981',
-                      color: '#10b981',
+                      background: 'rgba(0,140,63,0.1)',
+                      border: '1px dashed #008c3f',
+                      color: '#008c3f',
                       borderRadius: '6px',
                       cursor: 'pointer',
                     }}
@@ -725,9 +720,9 @@ export default function ContactListModal({
                     style={{
                       width: '100%',
                       padding: '6px',
-                      background: 'rgba(6,78,59,0.1)',
-                      border: '1px dashed #065f46',
-                      color: '#34d399',
+                      background: 'rgba(0,90,41,0.1)',
+                      border: '1px dashed #006b31',
+                      color: '#12aa5a',
                       borderRadius: '6px',
                       cursor: 'pointer',
                     }}

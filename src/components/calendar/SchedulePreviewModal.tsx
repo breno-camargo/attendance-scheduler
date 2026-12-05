@@ -169,8 +169,8 @@ export default function SchedulePreviewModal({
             style={{
               padding: '0.75rem 0.85rem',
               borderRadius: '8px',
-              background: isDestructive ? 'rgba(234, 88, 12, 0.12)' : 'rgba(34, 197, 94, 0.12)',
-              border: `1px solid ${isDestructive ? '#ea580c' : '#22c55e'}`,
+              background: isDestructive ? 'rgba(234, 88, 12, 0.12)' : 'rgba(0, 140, 63, 0.12)',
+              border: `1px solid ${isDestructive ? '#ea580c' : '#008c3f'}`,
               marginBottom: '1rem',
               fontSize: '0.86rem',
               lineHeight: 1.35,

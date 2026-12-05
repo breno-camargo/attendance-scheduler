@@ -2,19 +2,19 @@
   color-scheme: dark;
   --background: #000000;
   --foreground: #ffffff;
-  --primary: #10b981;
-  --primary-glow: rgba(16, 185, 129, 0.25);
-  --accent: #059669;
+  --primary: #008c3f;
+  --primary-glow: rgba(0, 140, 63, 0.25);
+  --accent: #006b31;
   --surface: rgba(0, 0, 0, 0.85);
   --surface-solid: #111111;
-  --border: rgba(16, 185, 129, 0.3);
+  --border: rgba(0, 140, 63, 0.3);
   --card-bg: rgba(20, 20, 20, 0.9);
   --input-bg: rgba(0, 0, 0, 0.3);
   --text-muted: #94a3b8;
   --modal-bg: rgba(0, 0, 0, 0.92);
   --nav-height: 90px;
-  --body-gradient-1: #064e3b;
-  --body-gradient-2: #065f46;
+  --body-gradient-1: #003d1d;
+  --body-gradient-2: #005a29;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-smooth:
@@ -30,8 +30,8 @@
   --surface-input: rgba(255, 255, 255, 0.02);
   --surface-card: rgba(255, 255, 255, 0.01);
   --surface-subtle: rgba(255, 255, 255, 0.05);
-  --primary-subtle: rgba(16, 185, 129, 0.1);
-  --primary-border-subtle: rgba(16, 185, 129, 0.15);
+  --primary-subtle: rgba(0, 140, 63, 0.1);
+  --primary-border-subtle: rgba(0, 140, 63, 0.15);
   --skeleton-shimmer: rgba(255, 255, 255, 0.14);
 
   /* Danger tokens */
@@ -43,7 +43,7 @@
   --cal-holiday: #eab308;
   --cal-test: #ef4444;
   --cal-test-fill: #b91c1c;
-  --cal-visit: #22c55e;
+  --cal-visit: #008c3f;
   --cal-sunday: #f87171;
   --cal-saturday: #60a5fa;
 
@@ -58,26 +58,26 @@
   color-scheme: light;
   --background: #f0f7f4;
   --foreground: #0f172a;
-  --primary: #059669;
-  --primary-glow: rgba(5, 150, 105, 0.2);
-  --accent: #047857;
+  --primary: #008c3f;
+  --primary-glow: rgba(0, 140, 63, 0.2);
+  --accent: #006b31;
   --surface: rgba(255, 255, 255, 0.95);
   --surface-solid: #ffffff;
-  --border: rgba(5, 150, 105, 0.25);
+  --border: rgba(0, 140, 63, 0.25);
   --card-bg: rgba(255, 255, 255, 0.9);
   --input-bg: rgba(241, 245, 249, 0.8);
   --text-muted: #475569;
   --modal-bg: rgba(15, 23, 42, 0.65);
-  --body-gradient-1: #a7f3d0;
-  --body-gradient-2: #6ee7b7;
+  --body-gradient-1: #d8f0e2;
+  --body-gradient-2: #b8e4c9;
 
   /* Semantic surface tokens — light overrides */
   --surface-input: rgba(241, 245, 249, 0.9);
   --surface-card: rgba(255, 255, 255, 0.95);
   --surface-subtle: rgba(241, 245, 249, 0.8);
-  --primary-subtle: rgba(5, 150, 105, 0.1);
-  --primary-border-subtle: rgba(5, 150, 105, 0.12);
-  --skeleton-shimmer: rgba(5, 150, 105, 0.16);
+  --primary-subtle: rgba(0, 140, 63, 0.1);
+  --primary-border-subtle: rgba(0, 140, 63, 0.12);
+  --skeleton-shimmer: rgba(0, 140, 63, 0.16);
 
   /* Danger tokens — light overrides */
   --danger: #dc2626;
@@ -87,7 +87,7 @@
   /* Calendar semantic colors — light */
   --cal-holiday: #ca8a04;
   --cal-test: #dc2626;
-  --cal-visit: #16a34a;
+  --cal-visit: #008c3f;
   --cal-sunday: #dc2626;
   --cal-saturday: #2563eb;
 
@@ -159,18 +159,18 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.2);
+  background: rgba(0, 140, 63, 0.2);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.4);
+  background: rgba(0, 140, 63, 0.4);
 }
 
 [data-theme='light'] ::-webkit-scrollbar-thumb {
-  background: rgba(5, 150, 105, 0.15);
+  background: rgba(0, 140, 63, 0.15);
 }
 [data-theme='light'] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(5, 150, 105, 0.3);
+  background: rgba(0, 140, 63, 0.3);
 }
 
 a {
@@ -202,7 +202,7 @@ a {
 .title {
   font-size: 2.8rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #34d399, #10b981, #059669);
+  background: linear-gradient(135deg, #12aa5a, #008c3f, #006b31);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -218,8 +218,8 @@ a {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #000;
+  background: linear-gradient(135deg, #008c3f 0%, #006b31 100%);
+  color: #fff;
   border: none;
   padding: 12px 28px;
   border-radius: 6px;
@@ -275,7 +275,7 @@ a {
 }
 
 .btn-secondary:hover {
-  background: rgba(16, 185, 129, 0.1);
+  background: rgba(0, 140, 63, 0.1);
   border-color: var(--primary);
   transform: translateY(-1px);
 }
@@ -321,7 +321,7 @@ a {
 
 .theme-toggle:hover {
   border-color: var(--primary);
-  background: rgba(16, 185, 129, 0.1);
+  background: rgba(0, 140, 63, 0.1);
   transform: rotate(20deg) scale(1.1);
 }
 
@@ -818,7 +818,7 @@ li.client-card {
 }
 
 li.client-card:hover {
-  background: rgba(16, 185, 129, 0.04) !important;
+  background: rgba(0, 140, 63, 0.04) !important;
   border-color: var(--primary) !important;
   transform: translateX(8px);
 }
@@ -855,6 +855,56 @@ li.client-card:hover {
 
 .modal-panel--fixed-footer {
   height: min(90vh, 760px);
+}
+
+.modal-panel--fixed-footer.content-modal {
+  height: auto;
+  max-height: calc(100dvh - 1rem);
+}
+
+.content-modal .modal-header {
+  padding: 1.25rem 2rem 1rem;
+}
+
+.content-modal .modal-body {
+  flex: 0 1 auto;
+  padding: 1rem 2rem;
+}
+
+.content-modal .modal-footer {
+  padding: 0.75rem 2rem;
+}
+
+.content-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.content-modal .form-input {
+  padding: 0.65rem 0.8rem;
+}
+
+.contract-modal .modal-header {
+  padding: 0.8rem 2rem 0.7rem;
+}
+
+.contract-modal .modal-body {
+  padding: 0.65rem 2rem 0.8rem;
+}
+
+.contract-modal .modal-footer {
+  padding: 0.55rem 2rem;
+}
+
+.contract-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.contract-modal .form-field {
+  gap: 0.35rem;
 }
 
 .calendar-holiday-dialog {
@@ -1175,7 +1225,7 @@ select.form-input {
 
 @media (hover: hover) {
   .itinerary-card:hover {
-    background: rgba(16, 185, 129, 0.05);
+    background: rgba(0, 140, 63, 0.05);
     border-color: var(--border);
     transform: translateX(8px);
   }
@@ -1257,11 +1307,10 @@ select.form-input {
   border-color: var(--border) !important;
 }
 
-/* Selected (green) buttons: keep black text on green bg */
+/* Selected buttons keep readable text on the brand green. */
 [data-theme='light'] button[style*='background: var(--primary)'],
-[data-theme='light'] button[style*='background: #10b981'],
-[data-theme='light'] button[style*='background: #059669'] {
-  color: #000 !important;
+[data-theme='light'] button[style*='background: #008c3f'] {
+  color: #fff !important;
 }
 
 /* Calendar day cells */
@@ -1282,7 +1331,7 @@ select.form-input {
 
 /* ── GLASS CARD ────────────────────────────────────────── */
 .glass-card.hoverable:hover {
-  border-color: rgba(16, 185, 129, 0.5) !important;
+  border-color: rgba(0, 140, 63, 0.5) !important;
   transform: translateY(-3px) scale(1.005);
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.25),
@@ -1318,8 +1367,8 @@ select.form-input {
 }
 
 .btn-icon-green {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(0, 140, 63, 0.15);
+  border-color: rgba(0, 140, 63, 0.3);
   color: var(--primary);
 }
 
@@ -1377,7 +1426,7 @@ select.form-input {
 [data-theme='light'] button[style*='color: white'][style*='background: rgba(255,255,255,0.05)'] {
   color: #1e293b !important;
   background: #f1f5f9 !important;
-  border-color: rgba(5, 150, 105, 0.2) !important;
+  border-color: rgba(0, 140, 63, 0.2) !important;
 }
 
 .nav-link:hover {
@@ -1589,6 +1638,30 @@ select.form-input {
 
   .modal-footer {
     padding: 0.9rem 1.5rem;
+  }
+
+  .content-modal .modal-header {
+    padding: 1rem 1.25rem 0.8rem;
+  }
+
+  .content-modal .modal-body {
+    padding: 0.9rem 1.25rem;
+  }
+
+  .content-modal .modal-footer {
+    padding: 0.75rem 1.25rem;
+  }
+
+  .contract-modal .modal-header {
+    padding: 0.8rem 1.25rem 0.7rem;
+  }
+
+  .contract-modal .modal-body {
+    padding: 0.65rem 1.25rem 0.8rem;
+  }
+
+  .contract-modal .modal-footer {
+    padding: 0.55rem 1.25rem;
   }
 
   .modal-backdrop {

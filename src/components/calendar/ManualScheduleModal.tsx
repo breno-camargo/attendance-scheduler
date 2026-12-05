@@ -2,6 +2,7 @@
 
 import { createPortal } from 'react-dom';
 
+import AppSelect from '@/components/ui/AppSelect';
 import type { Client } from '@/types';
 
 interface ManualScheduleModalProps {
@@ -99,32 +100,20 @@ export default function ManualScheduleModal({
             >
               Prédio / Cliente
             </label>
-            <select
+            <AppSelect
               id="manual-client"
               value={manualClientId}
-              onChange={(e) => setManualClientId(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '1rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border)',
-                background: 'var(--input-bg)',
-                color: 'var(--foreground)',
-                marginTop: '0.5rem',
-                transition: 'var(--transition-fast)',
-              }}
-            >
-              {(professionalId
+              onValueChange={setManualClientId}
+              style={{ marginTop: '0.5rem' }}
+              options={(professionalId
                 ? clients.filter((c) =>
                     c.contracts?.some((ct) => ct.professionalId === professionalId),
                   )
                 : clients
-              ).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              ).map((c) => ({ value: c.id, label: c.name }))}
+              searchable={clients.length > 8}
+              searchPlaceholder="Buscar cliente..."
+            />
           </div>
 
           <div>

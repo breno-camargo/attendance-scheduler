@@ -59,7 +59,7 @@ export default function ReportContactTables({
           </tr>
           <tr
             style={{
-              background: '#0f4a3a',
+              background: '#005a29',
               color: 'white',
               fontSize: '0.48rem',
             }}
@@ -106,7 +106,7 @@ export default function ReportContactTables({
       {/* Seção 2: Escalonamento e Contatos-Chave */}
       <table className="contact-table">
         <thead>
-          <tr style={{ background: '#064e3b', color: 'white' }}>
+          <tr style={{ background: '#005a29', color: 'white' }}>
             <th
               colSpan={6}
               style={{
@@ -120,7 +120,7 @@ export default function ReportContactTables({
           </tr>
           <tr
             style={{
-              background: '#0f4a3a',
+              background: '#005a29',
               color: 'white',
               fontSize: '0.48rem',
             }}

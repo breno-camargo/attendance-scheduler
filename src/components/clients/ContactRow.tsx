@@ -1,5 +1,6 @@
 'use client';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { formatPhone, maskPII } from '@/lib/formatting';
 import type { Contact } from '@/types';
 
@@ -11,11 +12,7 @@ interface ContactRowProps {
   availableRoles: string[];
   focusedField: string | null;
   setFocusedField: (field: string | null) => void;
-  onRoleSelect: (
-    e: React.ChangeEvent<HTMLSelectElement>,
-    idx: number,
-    table: 'maintenance' | 'escalation',
-  ) => void;
+  onRoleSelect: (value: string, idx: number, table: 'maintenance' | 'escalation') => void;
   onUpdate: (idx: number, field: string, value: string) => void;
   onRemove: (idx: number) => void;
 }
@@ -33,24 +30,6 @@ const inputStyle: React.CSSProperties = {
   borderRadius: '5px',
   color: 'var(--foreground)',
   width: '100%',
-};
-
-const selectStyle: React.CSSProperties = {
-  background: 'var(--input-bg)',
-  border: '1px solid var(--border)',
-  borderRadius: '5px',
-  color: 'var(--foreground)',
-  padding: '4px 6px',
-  fontSize: '0.7rem',
-  fontWeight: 600,
-  width: '100%',
-  cursor: 'pointer',
-  colorScheme: 'dark',
-};
-
-const optionStyle: React.CSSProperties = {
-  background: 'var(--surface-solid)',
-  color: 'var(--foreground)',
 };
 
 export default function ContactRow({
@@ -76,7 +55,7 @@ export default function ContactRow({
         borderBottom: '1px solid rgba(255,255,255,0.04)',
         gap: '6px',
         alignItems: 'center',
-        background: 'rgba(16,185,129,0.07)',
+        background: 'rgba(0,140,63,0.07)',
       }}
     >
       {table === 'maintenance' ? (
@@ -102,27 +81,18 @@ export default function ContactRow({
         />
       )}
 
-      <select
+      <AppSelect
+        ariaLabel="Função do contato"
         value={row.role || ''}
-        onChange={(e) => onRoleSelect(e, idx, table)}
-        style={selectStyle}
-      >
-        <option value="">Selecione...</option>
-        {availableRoles.map((r) => (
-          <option key={r} value={r} style={optionStyle}>
-            {r}
-          </option>
-        ))}
-        <option disabled style={{ ...optionStyle, color: 'var(--text-muted)' }}>
-          ──────────
-        </option>
-        <option value="+++" style={optionStyle}>
-          + Adicionar...
-        </option>
-        <option value="---" style={optionStyle}>
-          🗑️ Excluir...
-        </option>
-      </select>
+        onValueChange={(value) => onRoleSelect(value, idx, table)}
+        options={[
+          { value: '', label: 'Selecione...' },
+          ...availableRoles.map((value) => ({ value, label: value })),
+          { value: '+++', label: '+ Adicionar...' },
+          { value: '---', label: '🗑️ Excluir...' },
+        ]}
+        compact
+      />
 
       <input
         value={row.name}

@@ -1,0 +1,35 @@
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.8rem;
+  align-items: end;
+  margin-bottom: 1.5rem;
+}
+
+.filterField {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  position: relative;
+}
+
+.filterFieldOpen {
+  z-index: 10;
+}
+
+.filterLabel {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.filterControl {
+  width: 100%;
+  height: 46px;
+  padding-left: 0.85rem;
+  border: 1px solid var(--primary-border-subtle);
+  border-radius: 10px;
+  background-color: var(--input-bg);
+  color: var(--foreground);
+  font-size: 0.95rem;
+}

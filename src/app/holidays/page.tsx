@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 
+import DatePicker from '@/components/ui/DatePicker';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { GlassCard } from '@/components/ui/glass-card';
 import { Modal } from '@/components/ui/modal';
@@ -52,7 +53,10 @@ export default function HolidaysPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !name.trim()) return;
+    if (!date || !name.trim()) {
+      showToast('Informe a data e o nome do feriado', 'error');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -180,16 +184,12 @@ export default function HolidaysPage() {
           style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}
         >
           <div className="form-field" style={{ flex: '1 1 140px' }}>
-            <label htmlFor="holiday-date" className="form-label">
-              Data
-            </label>
-            <input
+            <DatePicker
               id="holiday-date"
-              className="form-input"
-              type="date"
+              label="Data"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
+              onChange={setDate}
+              initialYear={year}
             />
           </div>
           <div className="form-field" style={{ flex: '1 1 200px' }}>
@@ -224,16 +224,12 @@ export default function HolidaysPage() {
           style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
         >
           <div className="form-field">
-            <label htmlFor="holiday-date-modal" className="form-label">
-              Data
-            </label>
-            <input
+            <DatePicker
               id="holiday-date-modal"
-              className="form-input"
-              type="date"
+              label="Data"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
+              onChange={setDate}
+              initialYear={year}
             />
           </div>
           <div className="form-field">

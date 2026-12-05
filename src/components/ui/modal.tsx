@@ -10,6 +10,7 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?: string;
+  className?: string;
 }
 
 export function Modal({
@@ -19,6 +20,7 @@ export function Modal({
   children,
   footer,
   maxWidth = '480px',
+  className,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
 
@@ -55,7 +57,13 @@ export function Modal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !document.querySelector('[data-app-select-menu], [data-date-picker-menu]')
+      )
+        onClose();
+    };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     return () => {
@@ -70,7 +78,7 @@ export function Modal({
     <div className="modal-backdrop" onClick={onClose} role="presentation">
       <section
         ref={modalRef}
-        className={`glass-panel modal-panel${footer ? ' modal-panel--fixed-footer' : ''} animate-fade-in`}
+        className={`glass-panel modal-panel${footer ? ' modal-panel--fixed-footer' : ''} animate-fade-in ${className ?? ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

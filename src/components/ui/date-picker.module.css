@@ -1,0 +1,18 @@
+.field { display: grid; gap: 0.4rem; min-width: 0; width: 100%; }
+.trigger { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%; min-height: 48px; padding: 0.7rem 0.85rem; border: 1px solid var(--border); border-radius: 8px; background: var(--input-bg); color: var(--foreground); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.trigger:hover, .trigger[aria-expanded='true'] { border-color: var(--primary); }
+.trigger:focus-visible, .popover button:focus-visible, .monthYear select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.trigger svg { flex: none; color: var(--primary); }
+.placeholder { color: var(--text-muted); }
+.popover { position: fixed; z-index: 100001; padding: 0.75rem; border: 1px solid var(--primary-border-subtle); border-radius: 12px; background: var(--surface-solid); color: var(--foreground); box-shadow: 0 16px 40px rgb(0 0 0 / 30%); font-family: 'Outfit', sans-serif; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; margin-bottom: 0.6rem; }
+.nav { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--input-bg); color: var(--foreground); font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.monthYear { display: grid; grid-template-columns: 106px 78px; min-width: 0; gap: 0.25rem; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; text-align: center; }
+.weekday { padding: 0.4rem 0; color: var(--text-muted); font-size: 0.72rem; font-weight: 700; }
+.day { aspect-ratio: 1; border: 0; border-radius: 7px; background: transparent; color: var(--foreground); font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+.day:hover { background: var(--primary-subtle); color: var(--primary); }
+.selected { background: var(--primary); color: #fff; }
+.selected:hover { background: var(--accent); color: #fff; }
+.footer { display: flex; justify-content: space-between; margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.footer button { border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }

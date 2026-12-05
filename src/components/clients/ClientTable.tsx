@@ -8,6 +8,9 @@ import { parseSystemTypes } from '@/lib/formatting';
 import { monthlyVisitsAverage } from '@/lib/monthly-visits';
 import type { Client, Professional } from '@/types';
 
+import FilterSelect from './FilterSelect';
+import styles from './client-table.module.css';
+
 interface ClientTableProps {
   clients: Client[];
   professionals: Professional[];
@@ -24,26 +27,10 @@ const FREQ_LABELS: Record<string, string> = {
   ANNUAL: 'Anual',
 };
 
-const DAY_NAMES = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
-const MONTH_NAMES = [
-  'Jan',
-  'Fev',
-  'Mar',
-  'Abr',
-  'Mai',
-  'Jun',
-  'Jul',
-  'Ago',
-  'Set',
-  'Out',
-  'Nov',
-  'Dez',
-];
-
 // Cores fixas por sistema conhecido
 const SYSTEM_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   SDAI: { bg: 'rgba(239, 68, 68, 0.15)', text: '#f87171', border: 'rgba(239, 68, 68, 0.35)' },
-  CFTV: { bg: 'rgba(16, 185, 129, 0.15)', text: '#34d399', border: 'rgba(16, 185, 129, 0.35)' },
+  CFTV: { bg: 'rgba(0, 140, 63, 0.15)', text: '#12aa5a', border: 'rgba(0, 140, 63, 0.35)' },
   SCA: { bg: 'rgba(168, 85, 247, 0.15)', text: '#c084fc', border: 'rgba(168, 85, 247, 0.35)' },
   SAP: { bg: 'rgba(59, 130, 246, 0.15)', text: '#60a5fa', border: 'rgba(59, 130, 246, 0.35)' },
   SAI: { bg: 'rgba(234, 179, 8, 0.15)', text: '#fbbf24', border: 'rgba(234, 179, 8, 0.35)' },
@@ -111,6 +98,7 @@ export default function ClientTable({
   const [techFilter, setTechFilter] = useState('');
   const [teamFilter, setTeamFilter] = useState('');
   const [scheduleFilter, setScheduleFilter] = useState('');
+  const [openFilter, setOpenFilter] = useState<string | null>(null);
 
   const teams = useMemo(
     () =>
@@ -138,8 +126,12 @@ export default function ClientTable({
             .filter((ct) => ct.professional)
             .map((ct) => [ct.professional!.id, ct.professional!.name]),
         ).entries(),
-      ),
+      ).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')),
     [clients],
+  );
+  const visibleTechs = useMemo(
+    () => (teamFilter ? techs.filter(([id]) => teamByTech.get(id) === teamFilter) : techs),
+    [techs, teamByTech, teamFilter],
   );
 
   const filtered = useMemo(() => {
@@ -180,150 +172,66 @@ export default function ClientTable({
         </span>
       </div>
 
-      <div
-        style={{
-          marginBottom: '1.5rem',
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-        }}
-      >
-        <div style={{ flex: '1 1 200px', position: 'relative' }}>
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--text-muted)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{
-              position: 'absolute',
-              left: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
+      <div className={styles.filters}>
+        <label className={styles.filterField}>
+          <span className={styles.filterLabel}>Cliente</span>
           <input
             type="text"
+            aria-label="Buscar cliente"
             placeholder="Buscar cliente..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="form-input"
-            style={{
-              width: '100%',
-              padding: '0.7rem 1rem 0.7rem 2.4rem',
-              borderRadius: '10px',
-              border: '1px solid var(--primary-border-subtle)',
-              background: 'var(--input-bg)',
-              color: 'var(--foreground)',
-              fontSize: '0.95rem',
-            }}
+            className={`form-input ${styles.filterControl}`}
           />
-        </div>
+        </label>
         {techs.length > 1 && (
-          <div style={{ flex: '0 1 240px', position: 'relative' }}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--text-muted)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{
-                position: 'absolute',
-                left: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                pointerEvents: 'none',
-              }}
-            >
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            <select
-              value={techFilter}
-              onChange={(e) => setTechFilter(e.target.value)}
-              className="form-input"
-              style={{
-                width: '100%',
-                padding: '0.7rem 1rem 0.7rem 2.4rem',
-                borderRadius: '10px',
-                border: techFilter
-                  ? '1px solid var(--primary)'
-                  : '1px solid var(--primary-border-subtle)',
-                background: techFilter ? 'var(--primary-subtle)' : 'var(--input-bg)',
-                color: techFilter ? 'var(--foreground)' : 'var(--text-muted)',
-                fontSize: '0.95rem',
-                cursor: 'pointer',
-                appearance: 'none',
-                WebkitAppearance: 'none',
-              }}
-            >
-              <option value="">Todos os técnicos</option>
-              {techs.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--text-muted)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                pointerEvents: 'none',
-              }}
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </div>
+          <FilterSelect
+            id="filter-technician"
+            label="Técnico"
+            value={techFilter}
+            options={[
+              { value: '', label: 'Todos os técnicos' },
+              ...visibleTechs.map(([value, label]) => ({ value, label })),
+            ]}
+            onChange={setTechFilter}
+            open={openFilter === 'technician'}
+            onOpenChange={(open) => setOpenFilter(open ? 'technician' : null)}
+            searchable
+          />
         )}
         {teams.length > 1 && (
-          <select
-            aria-label="Equipe"
-            className="form-input"
-            style={{ flex: '0 1 220px' }}
+          <FilterSelect
+            id="filter-team"
+            label="Equipe"
             value={teamFilter}
-            onChange={(event) => setTeamFilter(event.target.value)}
-          >
-            <option value="">Todas as equipes</option>
-            {teams.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'Todas as equipes' },
+              ...teams.map(([value, label]) => ({ value, label })),
+            ]}
+            onChange={(teamId) => {
+              setTeamFilter(teamId);
+              if (teamId && techFilter && teamByTech.get(techFilter) !== teamId) {
+                setTechFilter('');
+              }
+            }}
+            open={openFilter === 'team'}
+            onOpenChange={(open) => setOpenFilter(open ? 'team' : null)}
+          />
         )}
-        <select
-          aria-label="Situação da agenda"
-          className="form-input"
-          style={{ flex: '0 1 175px' }}
+        <FilterSelect
+          id="filter-schedule"
+          label="Agenda"
           value={scheduleFilter}
-          onChange={(event) => setScheduleFilter(event.target.value)}
+          options={[
+            { value: '', label: 'Todas as situações' },
+            { value: 'pending', label: 'Sem agenda' },
+            { value: 'scheduled', label: 'Com agenda' },
+          ]}
+          onChange={setScheduleFilter}
+          open={openFilter === 'schedule'}
+          onOpenChange={(open) => setOpenFilter(open ? 'schedule' : null)}
           disabled={scheduleUnavailable}
-        >
-          <option value="">Todas as situações</option>
-          <option value="pending">Sem agenda</option>
-          <option value="scheduled">Com agenda</option>
-        </select>
+        />
       </div>
 
       {clients.length === 0 ? (
@@ -354,20 +262,6 @@ export default function ClientTable({
                 : (FREQ_LABELS[contract?.frequency ?? ''] ?? '—');
             const hasSchedule = (contract?._count?.appointments ?? 0) > 0;
             const systems = parseSystemTypes(contract?.systemTypes);
-            const pDays = contract?.preferredDays
-              ? contract.preferredDays
-                  .split(',')
-                  .map((d: string) => DAY_NAMES[parseInt(d) - 1])
-                  .join(', ')
-              : null;
-            const targetMonths =
-              contract?.frequency !== 'MONTHLY' && contract?.targetMonths
-                ? contract.targetMonths
-                    .split(',')
-                    .map((m: string) => MONTH_NAMES[parseInt(m)])
-                    .join(', ')
-                : null;
-
             return (
               <li
                 key={c.id}
@@ -464,57 +358,8 @@ export default function ClientTable({
                       }}
                     >
                       <strong style={{ color: 'var(--foreground)', fontSize: '0.9rem' }}>
-                        {contract?.professional?.name || 'Não vinculado'}
+                        Técnico: {contract?.professional?.name || 'Não vinculado'}
                       </strong>
-                      {contract?.professional?.phone && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <svg
-                            width="11"
-                            height="11"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{ color: 'var(--primary)', flexShrink: 0 }}
-                          >
-                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                          </svg>
-                          {contract.professional.phone}
-                        </span>
-                      )}
-                      {contract?.professional?.email && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <svg
-                            width="11"
-                            height="11"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{ color: 'var(--primary)', flexShrink: 0 }}
-                          >
-                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                            <polyline points="22,6 12,13 2,6" />
-                          </svg>
-                          {contract.professional.email}
-                        </span>
-                      )}
-                      {pDays && (
-                        <span>
-                          📅 Preferência:{' '}
-                          <strong style={{ color: 'var(--primary)' }}>{pDays}</strong>
-                        </span>
-                      )}
-                      {targetMonths && (
-                        <span>
-                          🗓️ Meses:{' '}
-                          <strong style={{ color: 'var(--primary)' }}>{targetMonths}</strong>
-                        </span>
-                      )}
                     </div>
                   </div>
 

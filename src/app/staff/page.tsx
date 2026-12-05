@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -273,6 +274,10 @@ export default function StaffPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!role) {
+      showToast('Selecione um cargo', 'error');
+      return;
+    }
     if (!emailPrefix.trim()) {
       showToast(
         isAdmin ? 'Informe o e-mail' : 'Peça ao administrador para cadastrar seu e-mail',
@@ -386,6 +391,7 @@ export default function StaffPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={resetForm}
+        className="content-modal"
         title={editingId ? 'Editar contato da equipe' : 'Novo contato da equipe'}
         footer={
           <>
@@ -398,11 +404,7 @@ export default function StaffPage() {
           </>
         }
       >
-        <form
-          id={staffFormId}
-          onSubmit={handleSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}
-        >
+        <form id={staffFormId} onSubmit={handleSave} className="content-modal-form">
           <div className="form-field">
             <label htmlFor="staff-name" className="form-label">
               Nome Completo
@@ -421,27 +423,19 @@ export default function StaffPage() {
             <label htmlFor="staff-role" className="form-label">
               Cargo / Função
             </label>
-            <select
+            <AppSelect
               id="staff-role"
-              className="form-input"
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onValueChange={setRole}
               disabled={!isAdmin}
-              required
-              style={{ cursor: 'pointer' }}
-            >
-              <option value="" disabled>
-                Selecione um Cargo
-              </option>
-              <option value={TECHNICAL_LEADER_ROLE}>{TECHNICAL_LEADER_ROLE}</option>
-              <option value="Supervisor">Supervisor</option>
-              <option value="Coordenador">Coordenador</option>
-              {ESCALATION_ROLES.map((escalationRole) => (
-                <option key={escalationRole} value={escalationRole}>
-                  {escalationRole}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Selecione um Cargo', disabled: true },
+                { value: TECHNICAL_LEADER_ROLE, label: TECHNICAL_LEADER_ROLE },
+                { value: 'Supervisor', label: 'Supervisor' },
+                { value: 'Coordenador', label: 'Coordenador' },
+                ...ESCALATION_ROLES.map((value) => ({ value, label: value })),
+              ]}
+            />
           </div>
           <div className="form-field">
             <label htmlFor="staff-email" className="form-label">

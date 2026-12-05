@@ -2,6 +2,7 @@
 import { useSession } from 'next-auth/react';
 import { useCallback, useEffect, useState } from 'react';
 
+import AppSelect from '@/components/ui/AppSelect';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/components/ui/confirm-modal';
 import { GlassCard } from '@/components/ui/glass-card';
@@ -12,12 +13,15 @@ import { canCreateTeamAccess, EMAIL_DOMAIN, migrateRole } from '@/lib/constants'
 import { capitalizeName, formatPhone } from '@/lib/formatting';
 import type { Contract, InternalContact, Professional } from '@/types';
 
+import styles from './professionals.module.css';
+
 export default function ProfessionalsPage() {
   const { data: session, status } = useSession();
   const { showToast } = useToast();
   const formId = 'professional-form';
   const [confirmModal, confirm] = useConfirm();
   const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [emailPrefix, setEmailPrefix] = useState('');
   const [phone, setPhone] = useState('');
@@ -35,6 +39,25 @@ export default function ProfessionalsPage() {
     (!contactId || session?.user?.role?.toLowerCase().includes('coordenador'));
   const responsible = supervisors.find(({ id }) => id === contactId);
   const responsibleRole = migrateRole(responsible?.role || session?.user?.role || '');
+  const professionalGroups = Object.values(
+    professionals.reduce<Record<string, { id: string; name: string; members: Professional[] }>>(
+      (groups, prof) => {
+        const key = prof.supervisorId || 'unassigned';
+        if (!groups[key]) {
+          groups[key] = {
+            id: key,
+            name:
+              prof.supervisor?.name ||
+              (prof.supervisorId ? 'Responsável não encontrado' : 'Sem responsável direto'),
+            members: [],
+          };
+        }
+        groups[key].members.push(prof);
+        return groups;
+      },
+      {},
+    ),
+  ).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
   const carregarDados = useCallback(async () => {
     try {
@@ -67,6 +90,21 @@ export default function ProfessionalsPage() {
   useEffect(() => {
     carregarDados(); // eslint-disable-line react-hooks/set-state-in-effect -- fetch inicial
   }, [carregarDados]);
+
+  useEffect(() => {
+    if (!openGroupId) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timeout = window.setTimeout(
+      () => {
+        document.getElementById(`team-${openGroupId}`)?.scrollIntoView({
+          behavior: reducedMotion ? 'instant' : 'smooth',
+          block: 'start',
+        });
+      },
+      reducedMotion ? 0 : 320,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [openGroupId]);
 
   const resetForm = () => {
     setName('');
@@ -169,6 +207,7 @@ export default function ProfessionalsPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={resetForm}
+        className="content-modal"
         title={editingId ? 'Editar Técnico' : 'Novo Técnico'}
         footer={
           <>
@@ -181,11 +220,7 @@ export default function ProfessionalsPage() {
           </>
         }
       >
-        <form
-          id={formId}
-          onSubmit={handleSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}
-        >
+        <form id={formId} onSubmit={handleSave} className="content-modal-form">
           <div className="form-field">
             <label htmlFor="prof-name" className="form-label">
               Nome Completo
@@ -238,20 +273,18 @@ export default function ProfessionalsPage() {
                 Responsável direto
               </label>
               {isAdmin ? (
-                <select
+                <AppSelect
                   id="prof-supervisor"
-                  className="form-input"
                   value={supervisorId}
-                  onChange={(e) => setSupervisorId(e.target.value)}
-                  required
-                >
-                  <option value="">Selecione o responsável direto</option>
-                  {supervisors.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {migrateRole(s.role)}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setSupervisorId}
+                  options={[
+                    { value: '', label: 'Selecione o responsável direto' },
+                    ...supervisors.map((s) => ({
+                      value: s.id,
+                      label: `${s.name} — ${migrateRole(s.role)}`,
+                    })),
+                  ]}
+                />
               ) : (
                 <input
                   id="prof-supervisor"
@@ -330,147 +363,161 @@ export default function ProfessionalsPage() {
             <p>Nenhum técnico cadastrado ainda.</p>
           </div>
         ) : (
-          <ul style={{ listStyle: 'none', padding: 0 }}>
-            {professionals.map((p, index) => (
-              <li
-                key={p.id}
-                style={{
-                  animation: `fadeIn 0.5s var(--ease-out-expo) forwards ${index * 0.08}s`,
-                  opacity: 0,
-                }}
+          <div className={styles.groups}>
+            {professionalGroups.map((group) => (
+              <section
+                key={group.id}
+                className={`${styles.group} ${openGroupId === group.id ? styles.groupOpen : ''}`}
               >
-                <GlassCard
-                  className="responsive-card"
-                  style={{
-                    marginBottom: '16px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '1.5rem 2rem',
-                  }}
+                <button
+                  id={`team-${group.id}`}
+                  type="button"
+                  className={styles.groupToggle}
+                  aria-expanded={openGroupId === group.id}
+                  aria-controls={`team-members-${group.id}`}
+                  onClick={() =>
+                    setOpenGroupId((current) => (current === group.id ? null : group.id))
+                  }
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '1.5rem',
-                      alignItems: 'center',
-                      minWidth: 0,
-                      flex: 1,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '50px',
-                        height: '50px',
-                        background: 'var(--primary-subtle)',
-                        borderRadius: '14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        border: '1px solid var(--border)',
-                        fontSize: '1.3rem',
-                        flexShrink: 0,
-                      }}
-                    >
-                      🔧
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '12px',
-                          marginBottom: '6px',
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <strong
+                  <span>
+                    {group.id === 'unassigned' ? group.name : `Técnicos de ${group.name}`}
+                  </span>
+                  <span className={styles.groupCount}>
+                    {group.members.length} {group.members.length === 1 ? 'técnico' : 'técnicos'}
+                  </span>
+                </button>
+                <div
+                  className={styles.membersPanel}
+                  aria-hidden={openGroupId !== group.id}
+                  inert={openGroupId !== group.id}
+                >
+                  <ul id={`team-members-${group.id}`} className={styles.memberList}>
+                    {group.members.map((p) => (
+                      <li key={p.id}>
+                        <GlassCard
+                          className="responsive-card"
                           style={{
-                            fontSize: '1.25rem',
-                            color: 'var(--foreground)',
-                            fontWeight: 700,
-                            letterSpacing: '-0.3px',
+                            marginBottom: '16px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '1.5rem 2rem',
                           }}
                         >
-                          {capitalizeName(p.name)}
-                        </strong>
-                        <Badge variant="primary">Técnico</Badge>
-                        {p.supervisor && (
-                          <span
+                          <div
                             style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              background: 'rgba(168, 85, 247, 0.1)',
-                              color: '#c084fc',
-                              border: '1px solid rgba(168, 85, 247, 0.25)',
+                              display: 'flex',
+                              gap: '1.5rem',
+                              alignItems: 'center',
+                              minWidth: 0,
+                              flex: 1,
                             }}
                           >
-                            {p.supervisor.name}
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className="info-row-mobile"
-                        style={{
-                          display: 'flex',
-                          gap: '1.5rem',
-                          color: 'var(--text-muted)',
-                          fontSize: '0.85rem',
-                        }}
-                      >
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <svg
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{ color: 'var(--primary)', flexShrink: 0 }}
-                          >
-                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                            <polyline points="22,6 12,13 2,6" />
-                          </svg>
-                          {p.email}
-                        </span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <svg
-                            width="13"
-                            height="13"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{ color: 'var(--primary)', flexShrink: 0 }}
-                          >
-                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                          </svg>
-                          {p.phone || ''}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="card-actions">
-                    <button onClick={() => handleEdit(p)} className="btn-icon btn-icon-orange">
-                      <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
-                    </button>
-                    <button
-                      onClick={() => handleDelete(p.id, p.name)}
-                      className="btn-icon btn-icon-red"
-                    >
-                      <span style={{ fontSize: '1.1rem' }}>🗑️</span>Excluir
-                    </button>
-                  </div>
-                </GlassCard>
-              </li>
+                            <div
+                              style={{
+                                width: '50px',
+                                height: '50px',
+                                background: 'var(--primary-subtle)',
+                                borderRadius: '14px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                border: '1px solid var(--border)',
+                                fontSize: '1.3rem',
+                                flexShrink: 0,
+                              }}
+                            >
+                              🔧
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '12px',
+                                  marginBottom: '6px',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <strong
+                                  style={{
+                                    fontSize: '1.25rem',
+                                    color: 'var(--foreground)',
+                                    fontWeight: 700,
+                                    letterSpacing: '-0.3px',
+                                  }}
+                                >
+                                  {capitalizeName(p.name)}
+                                </strong>
+                                <Badge variant="primary">Técnico</Badge>
+                              </div>
+                              <div
+                                className="info-row-mobile"
+                                style={{
+                                  display: 'flex',
+                                  gap: '1.5rem',
+                                  color: 'var(--text-muted)',
+                                  fontSize: '0.85rem',
+                                }}
+                              >
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <svg
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    style={{ color: 'var(--primary)', flexShrink: 0 }}
+                                  >
+                                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                                    <polyline points="22,6 12,13 2,6" />
+                                  </svg>
+                                  {p.email}
+                                </span>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <svg
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    style={{ color: 'var(--primary)', flexShrink: 0 }}
+                                  >
+                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                  </svg>
+                                  {p.phone || ''}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="card-actions">
+                            <button
+                              onClick={() => handleEdit(p)}
+                              className="btn-icon btn-icon-orange"
+                            >
+                              <span style={{ fontSize: '1.1rem' }}>✏️</span>Editar
+                            </button>
+                            <button
+                              onClick={() => handleDelete(p.id, p.name)}
+                              className="btn-icon btn-icon-red"
+                            >
+                              <span style={{ fontSize: '1.1rem' }}>🗑️</span>Excluir
+                            </button>
+                          </div>
+                        </GlassCard>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </div>
 
