@@ -246,6 +246,10 @@ export async function POST(request: Request) {
         fail('técnico obrigatório');
         continue;
       }
+      if (clientPhone.includes('*') || techPhone.includes('*')) {
+        fail('telefone mascarado na planilha; informe o número completo');
+        continue;
+      }
       if (!clientPhone) warnings.push(`Linha ${lineNum}: telefone do cliente não informado`);
       if (!techPhone) warnings.push(`Linha ${lineNum}: telefone do técnico não informado`);
       if (!techEmail && !profCache.has(techName.toLowerCase().trim())) {

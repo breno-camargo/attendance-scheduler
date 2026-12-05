@@ -22,7 +22,12 @@ export const changePasswordSchema = z.object({
 // Esquema para Clientes (Prédios/Shoppings)
 const clientFields = z.object({
   name: z.string().min(2, 'Nome do cliente é obrigatório').max(200),
-  phone: z.string().max(20).optional().or(z.literal('')),
+  phone: z
+    .string()
+    .max(20)
+    .refine((phone) => !phone.includes('*'), 'Informe o telefone completo')
+    .optional()
+    .or(z.literal('')),
   visitsPerMonth: z
     .string()
     .or(z.number())
@@ -69,10 +74,6 @@ export const clientSchema = clientFields
 export const updateClientSchema = clientFields
   .extend({
     professionalId: cuidSchema,
-    phone: clientFields.shape.phone.refine(
-      (phone) => !phone?.includes('*'),
-      'Informe o telefone completo',
-    ),
   })
   .superRefine(validateMonthlyAlternation);
 
