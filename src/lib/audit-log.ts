@@ -3,7 +3,9 @@ import type { Session } from 'next-auth';
 import prisma from './prisma';
 
 export type AuditAction =
+  | 'CLIENT_UPDATED'
   | 'CLIENT_DELETED'
+  | 'PROFESSIONAL_UPDATED'
   | 'PROFESSIONAL_DELETED'
   | 'APPOINTMENT_DELETED'
   | 'APPOINTMENT_UPDATED'

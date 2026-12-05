@@ -72,9 +72,14 @@ export default function AccessAdministration() {
             Controle quem pode entrar no sistema. O cadastro e os dados da pessoa ficam em Equipe.
           </p>
         </div>
-        <Link href="/staff" className={styles.teamLink}>
-          <span aria-hidden="true">↗</span> Ir para Equipe
-        </Link>
+        <div className={styles.headerActions}>
+          <Link href="/admin/audit" className={styles.teamLink}>
+            Histórico de alterações
+          </Link>
+          <Link href="/staff" className={styles.teamLink}>
+            <span aria-hidden="true">↗</span> Ir para Equipe
+          </Link>
+        </div>
       </header>
 
       <div className={styles.overview} aria-label="Resumo dos acessos">

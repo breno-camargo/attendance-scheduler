@@ -425,6 +425,10 @@ describe('PUT /api/professionals/[id]', () => {
   it('requires ownership in the update query when a team lead edits a technician', async () => {
     mockGetServerSession.mockResolvedValueOnce(filteredUser);
     const supervisorId = filteredUser.user.internalContactId;
+    prismaMock.professional.findUnique.mockResolvedValue({
+      ...mockProfessional,
+      supervisorId,
+    } as any);
     prismaMock.professional.update.mockResolvedValue({ ...mockProfessional, supervisorId });
     const response = await PUT_PROFESSIONAL(
       new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
@@ -437,6 +441,58 @@ describe('PUT /api/professionals/[id]', () => {
     expect(prismaMock.professional.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: validProfessionalId, supervisorId } }),
     );
+  });
+
+  it('records the before and after values when a technician changes', async () => {
+    prismaMock.professional.findUnique.mockResolvedValue({
+      ...mockProfessional,
+      supervisorId: validProfessionalBody.supervisorId,
+    } as any);
+    prismaMock.professional.update.mockResolvedValue({
+      ...mockProfessional,
+      name: 'Carlos Souza',
+      supervisorId: validProfessionalBody.supervisorId,
+    } as any);
+
+    const response = await PUT_PROFESSIONAL(
+      new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...validProfessionalBody, name: 'Carlos Souza' }),
+      }),
+      { params: Promise.resolve({ id: validProfessionalId }) },
+    );
+
+    expect(response.status).toBe(200);
+    const log = prismaMock.auditLog.create.mock.calls[0]?.[0].data;
+    expect(log).toMatchObject({
+      action: 'PROFESSIONAL_UPDATED',
+      entityId: validProfessionalId,
+      actorLabel: 'Admin',
+    });
+    expect(JSON.parse(log?.metadataJson ?? '{}')).toMatchObject({
+      before: { name: 'Carlos Silva' },
+      after: { name: 'Carlos Souza' },
+    });
+  });
+
+  it('does not audit a save without changes', async () => {
+    const existing = {
+      ...mockProfessional,
+      supervisorId: validProfessionalBody.supervisorId,
+    };
+    prismaMock.professional.findUnique.mockResolvedValue(existing as any);
+    prismaMock.professional.update.mockResolvedValue(existing as any);
+
+    const response = await PUT_PROFESSIONAL(
+      new Request(`http://localhost/api/professionals/${validProfessionalId}`, {
+        method: 'PUT',
+        body: JSON.stringify(validProfessionalBody),
+      }),
+      { params: Promise.resolve({ id: validProfessionalId }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.auditLog.create).not.toHaveBeenCalled();
   });
 });
 

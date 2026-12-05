@@ -41,7 +41,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   const params = await props.params;
   const result = await requireAuthWithScope();
   if ('error' in result) return result.error;
-  const { auth } = result;
+  const { auth, session } = result;
 
   try {
     const { id } = params;
@@ -78,6 +78,17 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
       }
     }
 
+    const existing = await prisma.professional.findUnique({
+      where: { id, ...professionalScopeWhere(auth) },
+      select: { name: true, email: true, phone: true, supervisorId: true },
+    });
+    if (!existing) {
+      if (auth.scope === 'filtered') {
+        return ApiUtils.error('Você não tem permissão para editar este técnico', null, 403);
+      }
+      return ApiUtils.error('Técnico não encontrado', null, 404);
+    }
+
     const updated = await prisma.professional.update({
       where: { id, ...professionalScopeWhere(auth) },
       data: {
@@ -87,6 +98,29 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
         supervisorId: data.supervisorId || undefined,
       },
     });
+
+    const before = {
+      name: existing.name,
+      email: existing.email,
+      phone: existing.phone,
+      supervisorId: existing.supervisorId,
+    };
+    const after = {
+      name: updated.name,
+      email: updated.email,
+      phone: updated.phone,
+      supervisorId: updated.supervisorId,
+    };
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      await writeAuditLog({
+        session,
+        action: 'PROFESSIONAL_UPDATED',
+        entityType: 'PROFESSIONAL',
+        entityId: id,
+        entityLabel: updated.name,
+        metadata: { before, after },
+      });
+    }
 
     return ApiUtils.success(updated);
   } catch (error: unknown) {
