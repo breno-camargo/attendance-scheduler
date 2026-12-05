@@ -237,7 +237,7 @@ export default function CalendarGrid({
                 gap: '6px',
                 textAlign: 'center',
                 fontSize: '0.7rem',
-                fontWeight: '900',
+                fontWeight: 800,
                 color: 'var(--text-muted)',
                 marginBottom: '10px',
               }}
@@ -306,8 +306,9 @@ export default function CalendarGrid({
                     style={{
                       padding: '8px 0',
                       textAlign: 'center',
+                      fontFamily: 'inherit',
                       fontSize: '0.85rem',
-                      fontWeight: 'bold',
+                      fontWeight: 800,
                       background: isDragTarget && !apt ? 'var(--primary-subtle)' : cellColor,
                       color: textColor,
                       borderRadius: '6px',

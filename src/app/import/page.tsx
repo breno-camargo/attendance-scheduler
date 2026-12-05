@@ -326,8 +326,15 @@ export default function ImportPage() {
   );
 
   return (
-    <div style={{ padding: '4rem 2rem', maxWidth: '800px', margin: '0 auto' }}>
-      <div className="page-header">
+    <div
+      style={{
+        minHeight: 'calc(100dvh - var(--nav-height))',
+        padding: '2rem 2rem 0',
+        maxWidth: '800px',
+        margin: '0 auto',
+      }}
+    >
+      <div className="page-header" style={{ marginBottom: '1rem' }}>
         <div>
           <h1 className="title" style={{ margin: 0 }}>
             Importar Contratos
@@ -339,71 +346,50 @@ export default function ImportPage() {
       </div>
 
       {/* Instruções */}
-      <GlassCard style={{ marginBottom: '2rem' }}>
+      <GlassCard style={{ marginBottom: '1rem', padding: '1.25rem 1.5rem' }}>
         <h2
           style={{
             fontSize: '1rem',
             color: 'var(--foreground)',
             textTransform: 'uppercase',
             letterSpacing: '1px',
-            margin: '0 0 1rem 0',
+            margin: '0 0 0.5rem 0',
           }}
         >
           Como funciona
         </h2>
-        <ol
-          style={{
-            color: 'var(--text-muted)',
-            fontSize: '0.95rem',
-            lineHeight: '1.8',
-            paddingLeft: '1.2rem',
-            margin: 0,
-          }}
-        >
-          <li>
-            Baixe o{' '}
-            <button
-              onClick={downloadTemplate}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--primary)',
-                cursor: 'pointer',
-                textDecoration: 'underline',
-                font: 'inherit',
-                fontWeight: 700,
-                padding: 0,
-              }}
-            >
-              template Excel
-            </button>{' '}
-            com as colunas e exemplos
-          </li>
-          <li>Preencha com os dados dos seus contratos</li>
-          <li>Arraste o arquivo ou clique pra fazer upload</li>
-          <li>Revise e corrija as linhas antes de confirmar a importação</li>
-        </ol>
-
-        <div
-          style={{
-            marginTop: '1.2rem',
-            padding: '0.8rem 1rem',
-            borderRadius: '10px',
-            background: 'var(--primary-subtle)',
-            border: '1px solid var(--border)',
-            fontSize: '0.85rem',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <strong style={{ color: 'var(--foreground)' }}>Colunas da planilha:</strong> Cliente,
-          Telefone, Sistemas (SDAI, CFTV, SCA...), Visitas/Mês, Frequência (Mensal, Trimestral...),
-          Dias Preferidos (Seg, Ter...), Técnico, Telefone Técnico, Email Técnico, Escopo (nome do
-          responsável direto cadastrado)
-        </div>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: 1.5, margin: 0 }}>
+          Baixe o{' '}
+          <button
+            type="button"
+            onClick={downloadTemplate}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--primary)',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              font: 'inherit',
+              fontWeight: 700,
+              padding: 0,
+            }}
+          >
+            template Excel
+          </button>
+          , preencha os contratos e envie o arquivo. Revise as linhas antes de confirmar.
+        </p>
+        <details style={{ marginTop: '0.55rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Ver colunas da planilha</summary>
+          <p style={{ marginTop: '0.5rem', lineHeight: 1.45 }}>
+            Cliente, Telefone, Sistemas (SDAI, CFTV, SCA...), Visitas/Mês, Frequência (Mensal,
+            Trimestral...), Dias Preferidos (Seg, Ter...), Técnico, Telefone Técnico, Email Técnico
+            e Escopo (responsável direto cadastrado).
+          </p>
+        </details>
       </GlassCard>
 
       {/* Upload area */}
-      <GlassCard style={{ marginBottom: '2rem' }}>
+      <GlassCard style={{ padding: '1rem' }}>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -414,7 +400,7 @@ export default function ImportPage() {
           style={{
             border: `2px dashed ${dragging ? 'var(--primary)' : 'var(--border)'}`,
             borderRadius: '16px',
-            padding: '3rem 2rem',
+            padding: '1.5rem 1rem',
             textAlign: 'center',
             background: dragging ? 'var(--primary-subtle)' : 'transparent',
             transition: 'background 0.2s ease',
@@ -429,13 +415,13 @@ export default function ImportPage() {
             onChange={handleFileChange}
             style={{ display: 'none' }}
           />
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>{loading ? '...' : '📁'}</div>
+          <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>{loading ? '...' : '📁'}</div>
           <p
             style={{
-              fontSize: '1.1rem',
+              fontSize: '1rem',
               fontWeight: 600,
               color: 'var(--foreground)',
-              marginBottom: '0.5rem',
+              marginBottom: '0.25rem',
             }}
           >
             {loading ? 'Analisando...' : 'Arraste a planilha aqui'}

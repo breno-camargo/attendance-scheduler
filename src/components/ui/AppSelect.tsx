@@ -89,7 +89,15 @@ export default function AppSelect({
         const desiredHeight = Math.min(380, options.length * 40 + (searchable ? 52 : 10));
         const availableHeight = window.innerHeight - rect.bottom - 16;
         if (desiredHeight > availableHeight) {
-          window.scrollBy({ top: Math.ceil(desiredHeight - availableHeight), behavior: 'smooth' });
+          const panelTop = rootRef.current?.closest('section')?.getBoundingClientRect().top;
+          const topbarBottom =
+            document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+          const maxScroll =
+            panelTop === undefined ? Infinity : Math.max(0, panelTop - topbarBottom - 10);
+          window.scrollBy({
+            top: Math.min(Math.ceil(desiredHeight - availableHeight), maxScroll),
+            behavior: 'smooth',
+          });
         }
       }
     }

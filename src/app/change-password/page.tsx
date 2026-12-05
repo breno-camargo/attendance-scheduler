@@ -72,16 +72,16 @@ export default function ChangePasswordPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: 'calc(100dvh - var(--nav-height))',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '2rem',
+        padding: '0.25rem 1rem',
       }}
     >
       <div
         className="glass-panel"
-        style={{ width: '100%', maxWidth: '420px', position: 'relative', padding: '2.5rem' }}
+        style={{ width: '100%', maxWidth: '420px', position: 'relative', padding: '1.5rem 2rem' }}
       >
         <div
           style={{
@@ -96,9 +96,18 @@ export default function ChangePasswordPage() {
           }}
         />
 
-        <div style={{ marginBottom: '2rem', textAlign: 'center' }}>
-          <h1 style={{ margin: '0 0 0.6rem 0', display: 'flex', justifyContent: 'center' }}>
-            <Logo size="md" />
+        <div style={{ marginBottom: '1rem', textAlign: 'center' }}>
+          <h1
+            style={{
+              height: '80px',
+              margin: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <Logo size="lg" />
           </h1>
         </div>
 
@@ -106,7 +115,7 @@ export default function ChangePasswordPage() {
           style={{
             height: '1px',
             background: 'var(--primary-border-subtle)',
-            marginBottom: '1.5rem',
+            marginBottom: '1rem',
           }}
         />
 
@@ -121,7 +130,7 @@ export default function ChangePasswordPage() {
                   textAlign: 'center',
                   color: 'var(--text-muted)',
                   fontSize: '0.9rem',
-                  margin: '0 0 1.5rem',
+                  margin: '0 0 1rem',
                 }}
               >
                 Este é seu primeiro acesso. Por segurança, escolha uma senha pessoal.
@@ -130,7 +139,7 @@ export default function ChangePasswordPage() {
 
             <form
               onSubmit={handleSubmit}
-              style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
             >
               {!firstAccess && (
                 <div className="form-field">
@@ -140,6 +149,7 @@ export default function ChangePasswordPage() {
                   <input
                     id="current-password"
                     className="form-input"
+                    style={{ padding: '0.65rem 0.8rem' }}
                     type="password"
                     autoComplete="current-password"
                     placeholder="Digite sua senha atual"
@@ -156,6 +166,7 @@ export default function ChangePasswordPage() {
                 <input
                   id="new-password"
                   className="form-input"
+                  style={{ padding: '0.65rem 0.8rem' }}
                   type="password"
                   autoComplete="new-password"
                   placeholder="Mínimo 8 caracteres"
@@ -171,6 +182,7 @@ export default function ChangePasswordPage() {
                 <input
                   id="confirm-password"
                   className="form-input"
+                  style={{ padding: '0.65rem 0.8rem' }}
                   type="password"
                   autoComplete="new-password"
                   placeholder="Repita a senha"
@@ -186,11 +198,7 @@ export default function ChangePasswordPage() {
                 </p>
               )}
 
-              <button
-                type="submit"
-                className="btn-primary"
-                style={{ marginTop: '0.5rem', padding: '0.9rem' }}
-              >
+              <button type="submit" className="btn-primary" style={{ padding: '0.75rem' }}>
                 Salvar Senha
               </button>
             </form>

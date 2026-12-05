@@ -11,7 +11,7 @@
 }
 
 .groupToggle {
-  scroll-margin-top: var(--nav-height);
+  scroll-margin-top: calc(var(--nav-height) + 10px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -90,7 +90,6 @@
 @media (max-width: 640px) {
   .groupToggle {
     padding: 0.9rem 1rem;
-    scroll-margin-top: 60px;
   }
 
   .memberList {
