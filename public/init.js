@@ -4,8 +4,7 @@
   // Anti-flash: aplica tema salvo antes do primeiro paint.
   try {
     var saved = localStorage.getItem('compasss_theme');
-    var systemPref = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    var theme = saved || systemPref;
+    var theme = saved === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     var m = document.createElement('meta');
     m.name = 'theme-color';

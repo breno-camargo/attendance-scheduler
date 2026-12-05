@@ -48,11 +48,11 @@ export default function LoginPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '2rem',
+        padding: '1rem',
       }}
     >
       <div
@@ -73,9 +73,18 @@ export default function LoginPage() {
           }}
         />
 
-        <div style={{ marginBottom: '2rem', textAlign: 'center' }}>
-          <h1 style={{ margin: '0 0 0.6rem 0', display: 'flex', justifyContent: 'center' }}>
-            <Logo size="md" />
+        <div style={{ marginBottom: '1.25rem', textAlign: 'center' }}>
+          <h1
+            style={{
+              margin: '0 0 0.6rem 0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              height: '90px',
+              overflow: 'hidden',
+            }}
+          >
+            <Logo size="xl" tone="primary" />
           </h1>
         </div>
 
@@ -83,7 +92,7 @@ export default function LoginPage() {
           style={{
             height: '1px',
             background: 'var(--primary-border-subtle)',
-            marginBottom: '2rem',
+            marginBottom: '1.5rem',
           }}
         />
 
@@ -147,6 +156,7 @@ export default function LoginPage() {
                 border: 'none',
                 color: 'var(--text-muted)',
                 cursor: 'pointer',
+                fontFamily: 'inherit',
                 fontSize: '0.82rem',
                 padding: 0,
                 transition: 'color 0.2s',

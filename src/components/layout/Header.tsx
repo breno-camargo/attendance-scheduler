@@ -58,10 +58,7 @@ export default function Header() {
 
   useEffect(() => {
     const saved = localStorage.getItem('compasss_theme') as 'dark' | 'light' | null;
-    const systemPref = window.matchMedia('(prefers-color-scheme: light)').matches
-      ? 'light'
-      : 'dark';
-    const initial = saved || systemPref;
+    const initial = saved === 'light' ? 'light' : 'dark';
     setTheme(initial); // eslint-disable-line react-hooks/set-state-in-effect -- sync com localStorage
     document.documentElement.setAttribute('data-theme', initial);
   }, []);
@@ -185,7 +182,17 @@ export default function Header() {
   if (pathname.startsWith('/reports') || pathname === '/login') return null;
 
   const themeTitle = theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro';
-  const themeIcon = theme === 'dark' ? '☀️' : '🌙';
+  const themeIcon =
+    theme === 'dark' ? (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+      </svg>
+    ) : (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1 9 9 0 1 0 20.9 13.1Z" />
+      </svg>
+    );
 
   return (
     <>
@@ -235,9 +242,9 @@ export default function Header() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="theme-toggle"
-            title={themeTitle}
-            aria-label="Alternar tema"
+            className={`theme-toggle theme-toggle--${theme} header-tooltip`}
+            data-tooltip={themeTitle}
+            aria-label={themeTitle}
           >
             {themeIcon}
           </button>
@@ -259,7 +266,12 @@ export default function Header() {
               </>
             )}
           </div>
-          <Link href="/change-password" title="Alterar senha" className="icon-circle-btn">
+          <Link
+            href="/change-password"
+            className="icon-circle-btn header-tooltip"
+            aria-label="Trocar senha"
+            data-tooltip="Trocar senha"
+          >
             <svg
               width="15"
               height="15"
@@ -278,9 +290,9 @@ export default function Header() {
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: '/login' })}
-            title="Sair"
             aria-label="Sair"
-            className="icon-circle-btn"
+            data-tooltip="Sair"
+            className="icon-circle-btn header-tooltip"
           >
             <svg
               width="16"
@@ -305,9 +317,9 @@ export default function Header() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="theme-toggle hamburger-btn"
-            title={themeTitle}
-            aria-label="Alternar tema"
+            className={`theme-toggle theme-toggle--${theme} hamburger-btn header-tooltip`}
+            data-tooltip={themeTitle}
+            aria-label={themeTitle}
           >
             {themeIcon}
           </button>

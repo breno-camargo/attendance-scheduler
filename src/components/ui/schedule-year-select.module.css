@@ -2,10 +2,16 @@
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
+  width: max-content;
   color: var(--foreground);
   font-weight: 600;
 }
 
-.yearSelect {
-  width: 6rem;
+.label > span {
+  white-space: nowrap;
+}
+
+.label .yearSelect {
+  width: 7rem;
+  flex: 0 0 7rem;
 }
