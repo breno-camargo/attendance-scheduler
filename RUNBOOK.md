@@ -372,7 +372,9 @@ Sequência padrão:
 
 ### Próximo incremento recomendado
 
-Depois desse checklist fechar limpo, o próximo bloco bom é **monitoramento leve**: UptimeRobot primeiro (ping grátis, alerta por email/SMS em downtime), Sentry depois (erros de runtime com stack trace). Ver ROADMAP item 9.
+O endpoint público `GET /api/health` verifica a conexão com o banco sem expor dados: responde `200 {"status":"ok"}` ou `503 {"status":"unavailable"}`. O workflow `Production health` consulta esse endpoint a cada 30 minutos e também pode ser executado manualmente em GitHub Actions. Uma falha aparece no histórico de Actions; configure notificações de falha do GitHub para receber o aviso.
+
+Para alertas mais rápidos, cadastre `https://gerador-de-agenda.vercel.app/api/health` em um monitor HTTP externo com alerta para status diferente de 200. O cron `/api/ping` continua separado e autenticado. Sentry pode ser adicionado quando houver um projeto e DSN próprios para capturar erros de runtime.
 
 ---
 
