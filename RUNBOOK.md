@@ -374,6 +374,8 @@ Sequência padrão:
 
 O endpoint público `GET /api/health` verifica a conexão com o banco sem expor dados: responde `200 {"status":"ok"}` ou `503 {"status":"unavailable"}`. O workflow `Production health` consulta esse endpoint a cada 30 minutos e também pode ser executado manualmente em GitHub Actions. Uma falha aparece no histórico de Actions; configure notificações de falha do GitHub para receber o aviso.
 
+Para receber e-mail: em `https://github.com/settings/notifications`, abra **System → Actions**, escolha **Email**, marque **Only notify for failed workflows** e salve. A conta deve acompanhar este repositório. O GitHub envia notificações de workflows agendados ao usuário que criou ou alterou o agendamento. O horário `:07`/`:37` evita o pico de execução no início da hora.
+
 Para alertas mais rápidos, cadastre `https://gerador-de-agenda.vercel.app/api/health` em um monitor HTTP externo com alerta para status diferente de 200. O cron `/api/ping` continua separado e autenticado. Sentry pode ser adicionado quando houver um projeto e DSN próprios para capturar erros de runtime.
 
 ---

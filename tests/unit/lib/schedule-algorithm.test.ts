@@ -94,9 +94,47 @@ describe('schedule-algorithm', () => {
 
       expect(bestIdx).not.toBe(1);
     });
+
+    it('keeps the minimum gap when another free day is available', () => {
+      const workDays = Array.from({ length: 5 }, (_, day) => new Date(Date.UTC(2027, 0, day + 4)));
+
+      const bestIdx = findBestSlot(workDays, [null, null, null, null, null], 2, [], [2], 2, 2);
+
+      expect(bestIdx).toBe(0);
+    });
+
+    it('falls back to a closer day when the minimum gap cannot be met', () => {
+      const workDays = Array.from({ length: 3 }, (_, day) => new Date(Date.UTC(2027, 0, day + 4)));
+
+      const bestIdx = findBestSlot(workDays, [null, 'occupied', null], 2, [], [1], 3, 2);
+
+      expect(bestIdx).toBe(2);
+    });
   });
 
   describe('generateYearSchedule', () => {
+    it('rotates SDAI tests across three quarterly groups', () => {
+      const contracts = ['a', 'b', 'c'].map((suffix) =>
+        makeContract({
+          id: `contract-${suffix}`,
+          clientId: `client-${suffix}`,
+          systemTypes: 'SDAI',
+        }),
+      );
+
+      const { appointments } = generateYearSchedule(contracts, 2027, new Set());
+      const tests = appointments.filter((appointment) => appointment.type === 'TESTE_SDAI');
+
+      expect(tests).toHaveLength(12);
+      for (let group = 0; group < contracts.length; group++) {
+        expect(
+          tests
+            .filter((appointment) => appointment.contractId === contracts[group].id)
+            .map((appointment) => appointment.date.getUTCMonth()),
+        ).toEqual([group, group + 3, group + 6, group + 9]);
+      }
+    });
+
     it.each([true, false])(
       'alternates 8 and 9 visits based on the January choice (%s)',
       (monthlyExtraVisitInJanuary) => {
