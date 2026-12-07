@@ -8,7 +8,6 @@
 import type {
   Appointment,
   Client,
-  Contact,
   Holiday,
   InternalContact,
   Professional,
@@ -341,21 +340,6 @@ export const scheduleApi = {
           `/api/schedule/generate?professionalId=${professionalId}&year=${year}`,
         ),
       ['schedule', 'stats'],
-    ),
-};
-
-export const contactsApi = {
-  get: (contractId: string) =>
-    cachedGet<{ maintenance: Partial<Contact>[]; escalation: Partial<Contact>[] }>(
-      `/api/contracts/${contractId}/contacts`,
-      { tags: ['contacts'] },
-    ),
-  // Contatos ficam dentro de contracts.contactsJson → mutação também afeta
-  // lista de clients (que traz contratos aninhados).
-  save: (contractId: string, data: unknown) =>
-    withInvalidation(
-      () => patch(`/api/contracts/${contractId}/contacts`, data),
-      ['contacts', 'clients'],
     ),
 };
 

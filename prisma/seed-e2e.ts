@@ -39,7 +39,7 @@ function fourthSaturdayOf(month: number): Date {
 }
 
 async function seedE2eFixtures() {
-  const [tecnicoA, tecnicoB] = await Promise.all([
+  const [tecnicoA] = await Promise.all([
     prisma.professional.create({
       data: {
         name: `${E2E_PREFIX} Técnico A`,

@@ -189,7 +189,7 @@ Itens capturados durante os ciclos de preview, auditoria e polimento de UX. Sem 
 
 ### UI / componentes compartilhados
 
-- **Unificar modais customizados no `Modal` shell.** `SchedulePreviewModal` e `ContactListModal` replicam o layout header / body / footer inline em vez de usar `<Modal>` com `footer`. Avaliar se o `Modal` precisa de variações (ex.: header rico, layout em grid, `maxWidth` maior) pra absorver esses casos sem perder customização. Não é bloqueio — só previne drift entre os dois caminhos de modal.
+- **Unificar o modal de preview no `Modal` shell.** `SchedulePreviewModal` replica o layout header / body / footer inline em vez de usar `<Modal>` com `footer`. Avaliar se o `Modal` precisa de variações (ex.: header rico, layout em grid, `maxWidth` maior) sem perder customização. Não é bloqueio — só previne drift entre os dois caminhos de modal.
 
 ---
 
