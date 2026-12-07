@@ -141,23 +141,26 @@ export default function CalendarPage() {
   }, [appointments, linkedClients, loadedScheduleKey, scheduleKey, year]);
 
   useEffect(() => {
-    const init = async () => {
-      const [profsRes, clientsRes] = await Promise.all([
-        professionalsApi.list(),
-        clientsApi.list(),
-      ]);
+    let active = true;
+    void professionalsApi.list().then((profsRes) => {
+      if (!active) return;
       const profs = profsRes.data ?? [];
       setProfessionals(profs);
-      const cls = clientsRes.data ?? [];
-      setClients(cls);
-      if (cls.length > 0) setManualClientId(cls[0].id);
       if (profs.length > 0) {
         const saved = sessionStorage.getItem('calendar-professional');
         const match = saved && profs.find((p) => p.id === saved);
         setProfessionalId(match ? saved : profs[0].id);
       }
+    });
+    void clientsApi.list().then((clientsRes) => {
+      if (!active) return;
+      const cls = clientsRes.data ?? [];
+      setClients(cls);
+      if (cls.length > 0) setManualClientId(cls[0].id);
+    });
+    return () => {
+      active = false;
     };
-    init();
   }, []);
 
   useEffect(() => {

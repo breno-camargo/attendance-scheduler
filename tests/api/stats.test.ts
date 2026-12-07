@@ -52,17 +52,13 @@ describe('GET /api/stats', () => {
     prismaMock.client.count.mockResolvedValue(5);
     prismaMock.professional.count.mockResolvedValue(3);
     prismaMock.contract.findMany.mockResolvedValue([
-      { id: 'c1', professional: { name: 'Tec A' } },
-      { id: 'c2', professional: { name: 'Tec B' } },
-      { id: 'c3', professional: { name: 'Tec C' } },
-      { id: 'c4', professional: { name: 'Tec A' } },
-      { id: 'c5', professional: null },
-      { id: 'c6', professional: { name: 'Tec C' } },
-      { id: 'c7', professional: { name: 'Tec B' } },
-    ] as any);
-    prismaMock.appointment.findMany.mockResolvedValue([
-      { contractId: 'c1' },
-      { contractId: 'c2' },
+      { id: 'c1', professional: { name: 'Tec A' }, _count: { appointments: 2 } },
+      { id: 'c2', professional: { name: 'Tec B' }, _count: { appointments: 1 } },
+      { id: 'c3', professional: { name: 'Tec C' }, _count: { appointments: 0 } },
+      { id: 'c4', professional: { name: 'Tec A' }, _count: { appointments: 0 } },
+      { id: 'c5', professional: null, _count: { appointments: 0 } },
+      { id: 'c6', professional: { name: 'Tec C' }, _count: { appointments: 0 } },
+      { id: 'c7', professional: { name: 'Tec B' }, _count: { appointments: 0 } },
     ] as any);
 
     const response = await GET(statsRequest);
@@ -78,14 +74,23 @@ describe('GET /api/stats', () => {
     // Pendentes: c3 (Tec C), c4 (Tec A), c5 (sem técnico), c6 (Tec C), c7 (Tec B).
     // Dedup + sort.
     expect(body.pendingTechs).toEqual(['Sem técnico', 'Tec A', 'Tec B', 'Tec C']);
-    expect(prismaMock.appointment.findMany).toHaveBeenCalledWith(
+    expect(prismaMock.contract.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
-          date: { gte: new Date('2027-01-01'), lt: new Date('2028-01-01') },
-          status: { not: 'CANCELLED' },
+        select: expect.objectContaining({
+          _count: {
+            select: {
+              appointments: {
+                where: {
+                  date: { gte: new Date('2027-01-01'), lt: new Date('2028-01-01') },
+                  status: { not: 'CANCELLED' },
+                },
+              },
+            },
+          },
         }),
       }),
     );
+    expect(prismaMock.appointment.findMany).not.toHaveBeenCalled();
     // Garantia explícita: shape antiga não vaza mais.
     expect(body).not.toHaveProperty('contractsDetail');
   });
@@ -94,7 +99,6 @@ describe('GET /api/stats', () => {
     prismaMock.client.count.mockResolvedValue(0);
     prismaMock.professional.count.mockResolvedValue(0);
     prismaMock.contract.findMany.mockResolvedValue([]);
-    prismaMock.appointment.findMany.mockResolvedValue([]);
 
     await GET(statsRequest);
 
@@ -102,6 +106,7 @@ describe('GET /api/stats', () => {
     expect(findManyCall.select).toEqual({
       id: true,
       professional: { select: { name: true } },
+      _count: { select: { appointments: { where: expect.any(Object) } } },
     });
   });
 
@@ -109,7 +114,6 @@ describe('GET /api/stats', () => {
     prismaMock.client.count.mockResolvedValue(0);
     prismaMock.professional.count.mockResolvedValue(0);
     prismaMock.contract.findMany.mockResolvedValue([]);
-    prismaMock.appointment.findMany.mockResolvedValue([]);
 
     const response = await GET(statsRequest);
 
@@ -128,7 +132,6 @@ describe('GET /api/stats', () => {
     prismaMock.client.count.mockRejectedValue(new Error('DB connection failed'));
     prismaMock.professional.count.mockResolvedValue(0);
     prismaMock.contract.findMany.mockResolvedValue([]);
-    prismaMock.appointment.findMany.mockResolvedValue([]);
 
     const response = await GET(statsRequest);
 
@@ -137,11 +140,10 @@ describe('GET /api/stats', () => {
     expect(body).toHaveProperty('error');
   });
 
-  it('returns 500 when appointment.findMany throws', async () => {
+  it('returns 500 when contract.findMany throws', async () => {
     prismaMock.client.count.mockResolvedValue(2);
     prismaMock.professional.count.mockResolvedValue(1);
-    prismaMock.contract.findMany.mockResolvedValue([]);
-    prismaMock.appointment.findMany.mockRejectedValue(new Error('findMany failure'));
+    prismaMock.contract.findMany.mockRejectedValue(new Error('findMany failure'));
 
     const response = await GET(statsRequest);
 
