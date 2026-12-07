@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       : undefined;
     const contractFilter = profIds ? { professionalId: { in: profIds } } : undefined;
 
-    const [clients, professionals, allContracts, scheduledContractIds] = await Promise.all([
+    const [clients, professionals, allContracts] = await Promise.all([
       prisma.client.count({ where: clientFilter }),
       prisma.professional.count({ where: profFilter }),
       // Seleciona o mínimo necessário pra agregar pendingTechs no server. Nome
@@ -38,24 +38,12 @@ export async function GET(request: Request) {
         select: {
           id: true,
           professional: { select: { name: true } },
+          _count: { select: { appointments: { where: annualScheduleWhere(year.data) } } },
         },
       }),
-      prisma.appointment
-        .findMany({
-          where: {
-            ...annualScheduleWhere(year.data),
-            contractId: { not: null },
-            contract: contractFilter,
-          },
-          distinct: ['contractId'],
-          select: { contractId: true },
-        })
-        .then((rows) => new Set(rows.map((r) => r.contractId))),
     ]);
 
-    const pendingContracts = allContracts.filter(
-      (contract) => !scheduledContractIds.has(contract.id),
-    );
+    const pendingContracts = allContracts.filter((contract) => contract._count.appointments === 0);
     const pendingTechs = Array.from(
       new Set(pendingContracts.map((c) => c.professional?.name ?? 'Sem técnico')),
     ).sort();
